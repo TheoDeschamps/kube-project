@@ -1,7 +1,9 @@
 # Sous-projet 2 — Socle GitOps (exposition, dashboard, monitoring, logging)
 
-Statut : design validé section par section le 2026-10-02, en attente de
-relecture finale avant passage au plan d'implémentation.
+Statut : design validé le 2026-10-02. Plan d'implémentation :
+[2026-10-02-gitops-foundation-plan.md](../plans/2026-10-02-gitops-foundation-plan.md).
+Les écarts décidés pendant la planification sont reportés ci-dessous (section
+"Écarts décidés lors de la planification") et intégrés au texte.
 
 ## Contexte
 
@@ -170,13 +172,16 @@ Python `kubernetes` (modules `kubernetes.core.helm`/`k8s`). Idempotent.
    même nom de release** que ceux utilisés par kustomize, pour une reprise
    en main sans diff. Valeurs incluant `kustomize.buildOptions:
    --enable-helm` et la santé des `Application`.
-3. **Application racine** : `infra/gitops/bootstrap/root-app.yaml` →
-   `infra/gitops/cluster/apps/`.
+3. **Application racine** : template du rôle
+   (`roles/gitops-bootstrap/templates/root-app.yaml.j2`) →
+   `infra/gitops/cluster/apps/`. Elle injecte le dépôt et la branche dans
+   chaque Application enfant (`spec.source.kustomize.patches`).
 
 Dépôt suivi : GitHub public `TheoDeschamps/kube-project`, sans identifiants.
-`gitops_repo_url` et `gitops_revision` (= `main`) en variables Ansible,
-reprises dans les manifests → bascule vers le dépôt école en un point.
-Déployer = fusionner sur `main`.
+`gitops_repo_url` et `gitops_revision` (= `main`) en variables Ansible
+(`group_vars`), seul endroit où ils sont définis → bascule vers le dépôt école
+en un point. Déployer = commit dans `D:\Projet Kube` (`master`), puis dans le
+clone WSL `git pull winrepo master` et `git push origin main`.
 
 Vigilance : si l'on alterne entre mother et le filet de secours kube-1, les
 deux copies de `secrets/` doivent porter la même clé Sealed Secrets
@@ -275,7 +280,7 @@ Démo : `PrometheusRule` de test ou pod volontairement en CrashLoop.
 ```
 infra/gitops/
 ├── README.md           # structure, waves, ajouter un composant
-├── bootstrap/          # appliqué une fois par Ansible : application racine
+├── scripts/validate.sh # contrôles hors ligne (build, schémas, règles projet)
 ├── components/         # bases kustomize réutilisables, une par brique
 │   ├── sealed-secrets/  local-path/  efs-csi/
 │   ├── traefik/  cert-manager/
@@ -283,8 +288,10 @@ infra/gitops/
 │   ├── kube-prometheus-stack/
 │   └── loki/  alloy/
 └── cluster/            # spécifique à NOTRE cluster
+    ├── shared/common/   # composant kustomize commun : label projet,
+    │                    # bascule staging/prod LE, domaine sslip.io
     ├── apps/            # une Application ArgoCD par composant + sync wave
-    └── overlays/        # hôtes sslip.io, émetteur LE, labels communs
+    └── overlays/        # instance de chaque composant (+ ses SealedSecrets)
 ```
 
 Chaque composant : `kustomization.yaml` (`helmCharts:` avec chart, version
@@ -305,7 +312,7 @@ dépend du cluster (IP dans les hôtes, choix staging/prod) est dans
 - **Requests et limits CPU + RAM partout** (lettre du sujet) ; limites CPU
   **larges** pour éviter le bridage au démarrage.
 
-## Budget de ressources (point de départ, à recalibrer via `kubectl top`)
+## Budget de ressources (point de départ, à recalibrer via Prometheus)
 
 | Composant | RAM requests (Mi) | RAM limits (Mi) |
 |---|---|---|
@@ -354,7 +361,7 @@ sur les requests ; la somme des limits peut dépasser la RAM d'un nœud.
 
 | Risque | Parade |
 |---|---|
-| OOM au démarrage du matin | requests/limits, waves ordonnées, mesure `kubectl top`, plan B VictoriaMetrics |
+| OOM au démarrage du matin | requests/limits, waves ordonnées, mesure via Prometheus, plan B VictoriaMetrics |
 | Crédits CPU t4g en mode standard | démarrage lent = symptôme ; demander le mode à l'équipe pédagogique |
 | Limites Let's Encrypt aux reconstructions | staging par défaut, prod en une ligne |
 | Perte de la clé Sealed Secrets | sauvegarde automatique dans `secrets/` + test de restauration |
@@ -374,6 +381,24 @@ sur les requests ; la somme des limits peut dépasser la RAM d'un nœud.
 - `docs/superpowers/plans/2026-09-21-infra-bootstrap-plan.md` : "laptop" →
   "PC fixe (mother)" dans la note de follow-up.
 - Nouveau `infra/gitops/README.md`.
+
+## Écarts décidés lors de la planification (2026-10-02)
+
+1. **Application racine** générée par Ansible (template du rôle
+   `gitops-bootstrap`) au lieu d'un fichier `infra/gitops/bootstrap/` : elle
+   transmet dépôt et branche aux Applications enfants, définis une seule fois
+   dans `group_vars`.
+2. **`cluster/shared/common/`** ajouté : composant kustomize commun à tous les
+   overlays (label projet, bascule staging/prod Let's Encrypt, domaine
+   sslip.io via `cluster-settings`).
+3. **Mesure des ressources via Prometheus** (PromQL) plutôt que `kubectl top` :
+   metrics-server ne fait pas partie du périmètre.
+4. **Phase 0 en deux nouveaux rôles** : `kubeadm-reconfigure` (migration du
+   control plane existant, taint) et `kubelet-config` (réserves sur chaque
+   nœud), plutôt qu'un `kubeadm-init` alourdi.
+5. **`become: false`** sur les tâches Ansible déléguées à la machine locale
+   (sinon le playbook demanderait le mot de passe sudo de mother) —
+   correction d'un défaut latent du sous-projet 1.
 
 ## Hors périmètre
 
