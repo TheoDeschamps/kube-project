@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** NOT STARTED. Tasks 1–16 are offline (files + local validation on
+**Status:** IN PROGRESS — Task 1 done (2026-10-02). Tasks 1–16 are offline (files + local validation on
 the operator PC "mother"); Task 17 is the only one that touches the AWS
 cluster and needs a session where the VMs are up.
 
@@ -23,7 +23,7 @@ cluster and needs a session where the VMs are up.
 - Hostnames: `<tool>.35-181-88-225.sslip.io` — `argocd`, `headlamp`, `grafana`. Components write `<tool>.cluster-domain`; the cluster overlay substitutes the real domain.
 - Let's Encrypt account e-mail: `theo.deschamps@epitech.eu`. Default issuer: `letsencrypt-staging` (switch to `letsencrypt-prod` is a one-line change in `cluster/shared/common/kustomization.yaml`).
 - EFS: `fs-0830b546aab35a39b`, static provisioning only (instance role has no EFS API rights), `tls` mount option, project root `/mnt/efs/kube-project`.
-- GitOps source: `https://github.com/TheoDeschamps/kube-project.git`, branch **`main`**. Commit flow: commit in `D:\Projet Kube` (`master`) → in WSL `git -C ~/kube-project pull winrepo master` → `git -C ~/kube-project push origin main`.
+- GitOps source: `https://github.com/TheoDeschamps/kube-project.git`, branch **`main`**. Commit flow: work on branch `feat/gitops-foundation` in `D:\Projet Kube`, merge it into `main` (before Task 17), then in WSL `git -C ~/kube-project pull winrepo main` → `git -C ~/kube-project push origin main`.
 - No plaintext secret in Git: Sealed Secrets only. `infra/ansible/secrets/` and `infra/ansible/fetched/` stay gitignored.
 - Every Deployment/DaemonSet/StatefulSet container has CPU **and** RAM requests **and** limits (CPU limits generous); every resource carries `app.kubernetes.io/part-of: kube-project`; every Ingress has `tls` + `cert-manager.io/cluster-issuer`. Enforced by `infra/gitops/scripts/validate.sh`.
 - One replica for every infra tool. One namespace per component: `traefik`, `cert-manager`, `argocd`, `headlamp`, `monitoring`, `logging`, `sealed-secrets`, `local-path-storage`; efs-csi in `kube-system`.
@@ -122,13 +122,13 @@ version (each task names the keys to check with `helm show values`).
 - Consumes: WSL Ubuntu on mother, clone `~/kube-project`.
 - Produces: `kubectl`, `helm` (v3), `kustomize`, `kubeconform`, `yq` (mikefarah v4), `kubeseal`, `ansible-core` ≥ 2.15 on mother's PATH; Helm repos `argo`, `traefik`, `jetstack`, `sealed-secrets`, `efs-csi`, `headlamp`, `prometheus-community`, `grafana` added.
 
-- [ ] **Step 1: Check what is already installed**
+- [x] **Step 1: Check what is already installed**
 
 ```bash
 for t in kubectl helm kustomize kubeconform yq kubeseal ansible; do printf '%-12s' "$t"; command -v "$t" || echo MISSING; done
 ```
 
-- [ ] **Step 2: Install the missing tools (official release sources, amd64)**
+- [x] **Step 2: Install the missing tools (official release sources, amd64)**
 
 kubectl 1.31 from the Kubernetes apt repo:
 ```bash
@@ -161,13 +161,13 @@ ansible-core (if missing):
 sudo apt-get install -y pipx && pipx install --include-deps ansible-core && pipx ensurepath
 ```
 
-- [ ] **Step 3: Add the Helm repositories used for pinning**
+- [x] **Step 3: Add the Helm repositories used for pinning**
 
 ```bash
 helm repo add argo https://argoproj.github.io/argo-helm
 helm repo add traefik https://traefik.github.io/charts
 helm repo add jetstack https://charts.jetstack.io
-helm repo add sealed-secrets https://bitnami-labs.github.io/sealed-secrets
+helm repo add sealed-secrets https://bitnami.github.io/sealed-secrets
 helm repo add efs-csi https://kubernetes-sigs.github.io/aws-efs-csi-driver
 helm repo add headlamp https://kubernetes-sigs.github.io/headlamp/
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
@@ -175,7 +175,7 @@ helm repo add grafana https://grafana.github.io/helm-charts
 helm repo update
 ```
 
-- [ ] **Step 4: Verify**
+- [x] **Step 4: Verify**
 
 Run: `kubectl version --client && helm version --short && kustomize version && kubeconform -v && yq --version && kubeseal --version && ansible --version | head -1`
 Expected: every command prints a version; `helm` shows `v3.x`; `yq` shows `mikefarah`.
@@ -1044,7 +1044,7 @@ kind: Kustomization
 namespace: sealed-secrets
 helmCharts:
   - name: sealed-secrets
-    repo: https://bitnami-labs.github.io/sealed-secrets
+    repo: https://bitnami.github.io/sealed-secrets
     version: __PIN_SEALED_SECRETS__
     releaseName: sealed-secrets
     namespace: sealed-secrets
@@ -2851,8 +2851,9 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: Publish the repo to `main`** (ArgoCD reads GitHub)
 
+First time only: merge the feature branch in `D:\Projet Kube` (`git switch main && git merge --no-ff feat/gitops-foundation`). Then, from WSL:
 ```bash
-git -C ~/kube-project pull winrepo master
+git -C ~/kube-project pull winrepo main
 git -C ~/kube-project push origin main
 ```
 

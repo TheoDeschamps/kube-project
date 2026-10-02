@@ -180,8 +180,8 @@ Python `kubernetes` (modules `kubernetes.core.helm`/`k8s`). Idempotent.
 Dépôt suivi : GitHub public `TheoDeschamps/kube-project`, sans identifiants.
 `gitops_repo_url` et `gitops_revision` (= `main`) en variables Ansible
 (`group_vars`), seul endroit où ils sont définis → bascule vers le dépôt école
-en un point. Déployer = commit dans `D:\Projet Kube` (`master`), puis dans le
-clone WSL `git pull winrepo master` et `git push origin main`.
+en un point. Déployer = commit dans `D:\Projet Kube` (`main`), puis dans le
+clone WSL `git pull winrepo main` et `git push origin main`.
 
 Vigilance : si l'on alterne entre mother et le filet de secours kube-1, les
 deux copies de `secrets/` doivent porter la même clé Sealed Secrets
