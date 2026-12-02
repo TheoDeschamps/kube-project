@@ -4,7 +4,9 @@ namespace: monitoring
 helmCharts:
   - name: kube-prometheus-stack
     repo: https://prometheus-community.github.io/helm-charts
-    version: __PIN_KPS__
+    # 94.4.0 (Prometheus Operator v0.95.2, Grafana subchart 14.7.0); all values
+    # keys checked, incl. the embedded Grafana subchart.
+    version: 94.4.0
     releaseName: kps
     namespace: monitoring
     includeCRDs: true
