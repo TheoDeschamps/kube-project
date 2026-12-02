@@ -1,3 +1,8 @@
+# Least privilege: the chart binds Headlamp's own pod ServiceAccount to
+# cluster-admin by default. Disable it: what a user can do comes from the
+# token they log in with (temporary SA token now, OIDC in sub-project 3).
+clusterRoleBinding:
+  create: false
 replicaCount: 1
 resources:
   requests: {cpu: 10m, memory: 64Mi}
