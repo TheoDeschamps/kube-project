@@ -4,7 +4,8 @@ namespace: cert-manager
 helmCharts:
   - name: cert-manager
     repo: https://charts.jetstack.io
-    version: __PIN_CERT_MANAGER__
+    # v1.21.x supports Kubernetes 1.33 -> 1.36 (our target: 1.36).
+    version: v1.21.3
     releaseName: cert-manager
     namespace: cert-manager
     valuesFile: values.yaml
