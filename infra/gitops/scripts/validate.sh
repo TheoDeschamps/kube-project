@@ -14,7 +14,7 @@ export DOMAIN
 DOMAIN=$(yq '.data.domain' cluster/shared/common/cluster-settings.yaml)
 CRD_SCHEMAS='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
 fail=0
-report() { echo "FAIL [$1] $2"; fail=1; }
+report() { echo "FAIL [$1] $2"; fail=1; dir_fail=1; }
 
 if [ "$#" -gt 0 ]; then
   targets=("$@")
@@ -29,6 +29,7 @@ fi
 
 for dir in "${targets[@]}"; do
   dir=${dir%/}
+  dir_fail=0
   # .yaml suffix: kubeconform silently ignores files without a YAML extension.
   out=$(mktemp --suffix=.yaml)
   if ! kustomize build --enable-helm "$dir" > "$out"; then
@@ -60,6 +61,6 @@ for dir in "${targets[@]}"; do
   [ -z "$badingress" ] || report "$dir" "Ingress without TLS/issuer/cluster-domain host: $(echo $badingress)"
 
   rm -f "$out"
-  [ "$fail" -eq 0 ] && echo "ok   $dir"
+  [ "$dir_fail" -eq 0 ] && echo "ok   $dir"
 done
 exit $fail
