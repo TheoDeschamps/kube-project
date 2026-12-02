@@ -13,5 +13,7 @@ resources:
   - argocd.yaml
   - headlamp.yaml
   - kube-prometheus-stack.yaml
+  - loki.yaml
+  - alloy.yaml
 components:
   - ../shared/common
