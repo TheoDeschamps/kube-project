@@ -7,6 +7,11 @@ ingressClass:
 providers:
   kubernetesIngress:
     enabled: true
+    # NodePort Service: there is no external address to copy into Ingress
+    # status, so don't publish the Service; the cluster overlay publishes
+    # kube-1's public IP instead (ingressendpoint.ip).
+    publishedService:
+      enabled: false
   kubernetesCRD:
     enabled: true
 # Entry point = kube-1's public IP. The security group only opens 80/443, so
