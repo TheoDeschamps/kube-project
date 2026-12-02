@@ -14,6 +14,7 @@
     - kubeadm-init
     - calico
     - kubeadm-reconfigure
+    - efs-dirs
 
 - name: Join worker nodes
   hosts: workers
