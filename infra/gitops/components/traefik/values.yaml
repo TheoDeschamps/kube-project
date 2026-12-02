@@ -1,0 +1,37 @@
+deployment:
+  replicas: 1
+ingressClass:
+  enabled: true
+  isDefaultClass: true
+  name: traefik
+providers:
+  kubernetesIngress:
+    enabled: true
+  kubernetesCRD:
+    enabled: true
+# Entry point = kube-1's public IP. The security group only opens 80/443, so
+# the NodePort Service uses exactly those ports (API server range widened to
+# 80-32767 by Ansible). kube-proxy forwards to Traefik wherever it runs.
+service:
+  type: NodePort
+  spec:
+    externalTrafficPolicy: Cluster
+ports:
+  web:
+    nodePort: 80
+    # Global HTTP -> HTTPS redirect (Let's Encrypt HTTP-01 follows it).
+    redirections:
+      entryPoint:
+        to: websecure
+        scheme: https
+        permanent: true
+  websecure:
+    nodePort: 443
+    tls:
+      enabled: true
+ingressRoute:
+  dashboard:
+    enabled: false
+resources:
+  requests: {cpu: 50m, memory: 100Mi}
+  limits: {cpu: "1", memory: 200Mi}
