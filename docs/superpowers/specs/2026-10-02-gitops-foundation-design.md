@@ -46,6 +46,7 @@ stockage — plus les évolutions Ansible du sous-projet 1 qu'ils nécessitent.
 
 | Sujet | Choix | Justification courte |
 |---|---|---|
+| Version de Kubernetes | **1.36** (révision du 2026-12-02, était 1.31) | Seule version maintenue (jusqu'au 2027-06-28) supportée par toute la stack : cert-manager 1.21 (1.33→1.36), ArgoCD 3.6 (1.34→1.37), kube-prometheus 0.19 et Calico 3.33 (1.35→1.37) ; 1.31 est hors maintenance depuis 2025 |
 | Ordre de mise en place | Opérateur GitOps d'abord ; dashboard puis monitoring = premiers composants réconciliés | Rien d'installé "à la main" puis repris ; l'ordre de l'intervenant devient l'ordre des sync waves |
 | Opérateur GitOps | **ArgoCD** | UI "Sync/Health" = vocabulaire exact du sujet ; app-of-apps + sync waves ; OIDC natif ; coût RAM absorbable |
 | Exposition | **Ingress + Traefik** | Un Ingress = un hôte + son TLS, autonome par app ; respecte la séparation infra/app (Gateway API imposerait un listener par hôte dans la Gateway infra, faute de wildcard possible sur sslip.io) ; ingress-nginx retiré en mars 2026 |
@@ -115,7 +116,7 @@ n'attendent pas réellement la wave précédente).
 
 ### `kubeadm-init` : fichier de configuration
 
-Template `kubeadm-config.yaml.j2` (API `v1beta4`, Kubernetes 1.31) :
+Template `kubeadm-config.yaml.j2` (API `v1beta4`, Kubernetes 1.36) :
 
 - `ClusterConfiguration` : `controlPlaneEndpoint` = IP privée ;
   `podSubnet` ; `apiServer.certSANs` = IP privée + IP Tailscale ;
@@ -381,6 +382,33 @@ sur les requests ; la somme des limits peut dépasser la RAM d'un nœud.
 - `docs/superpowers/plans/2026-09-21-infra-bootstrap-plan.md` : "laptop" →
   "PC fixe (mother)" dans la note de follow-up.
 - Nouveau `infra/gitops/README.md`.
+
+## Révision du 2026-12-02 : Kubernetes 1.31 → 1.36
+
+Découvert à la tâche 10 du plan : aucune version maintenue de cert-manager ne
+supporte Kubernetes 1.31 (seule la 1.19, en fin de vie depuis juillet 2026).
+La cause de fond est l'âge de 1.31 lui-même (hors maintenance depuis 2025),
+choisi au sous-projet 1. Déployer un composant de sécurité hors support n'est
+pas acceptable ; le cluster passe donc à **Kubernetes 1.36**.
+
+- **Pourquoi 1.36** : versions maintenues au 2026-12-02 = 1.35 (support actif
+  jusqu'au 2026-12-28), 1.36 (jusqu'au 2027-06-28), 1.37. cert-manager 1.21
+  s'arrête à 1.36 → 1.36 est la plus récente commune à toute la stack.
+- **Calico** : v3.28.0 → **v3.33.1** (testé 1.35→1.37, manifeste `calico.yaml`
+  toujours publié, images multi-architecture).
+- **Méthode : reconstruction à neuf** plutôt que mise à jour version par version
+  (1.31→1.32→…→1.36). Le cluster n'héberge encore aucune application ; la
+  reconstruction répète en plus la démo "provisioning a fresh cluster with
+  Ansible". Procédure manuelle et volontaire (geste destructeur), documentée
+  dans le plan : `kubeadm reset` + désinstallation des paquets 1.31 sur les 3
+  nœuds (le rôle `kube-pkgs` installe en `state: present` et bloque les mises à
+  jour dans `dnf.conf`), puis le playbook.
+- **Autres impacts** : `kubectl` 1.36 sur mother ; `validate.sh` valide contre
+  les schémas 1.36 ; versions déjà fixées (Sealed Secrets 2.22.0, EFS 4.6.0,
+  Traefik 42.4.3) compatibles. Driver EFS : pas de matrice publiée, vérifié en
+  réel par le test de montage de la tâche 17.
+- La procédure de reconstruction peut nourrir le bonus "documentation of the
+  cluster upgrade process".
 
 ## Écarts décidés lors de la planification (2026-10-02)
 
