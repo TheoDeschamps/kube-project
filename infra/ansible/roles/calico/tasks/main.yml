@@ -9,3 +9,10 @@
   ansible.builtin.command: kubectl --kubeconfig=/etc/kubernetes/admin.conf apply -f /tmp/calico.yaml
   register: calico_apply
   changed_when: "'created' in calico_apply.stdout or 'configured' in calico_apply.stdout"
+
+- name: Make Calico use each node's Kubernetes InternalIP (kube-1 also has tailscale0)
+  ansible.builtin.command: >
+    kubectl --kubeconfig=/etc/kubernetes/admin.conf -n kube-system
+    set env daemonset/calico-node IP_AUTODETECTION_METHOD=kubernetes-internal-ip
+  register: calico_ip_method
+  changed_when: "'updated' in calico_ip_method.stdout"
