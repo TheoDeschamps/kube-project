@@ -1,0 +1,106 @@
+---
+# The only imperative GitOps step: restore the Sealed Secrets key, install
+# ArgoCD with the exact chart/values it will later manage itself, and hand over
+# to the root Application. Everything else comes from Git (infra/gitops).
+
+- name: Install pip for the Kubernetes Python client
+  ansible.builtin.dnf:
+    name: python3-pip
+    state: present
+
+- name: Install the Kubernetes Python client used by kubernetes.core
+  ansible.builtin.pip:
+    name: kubernetes
+    state: present
+
+- name: Install Helm
+  ansible.builtin.unarchive:
+    src: "https://get.helm.sh/helm-{{ helm_version }}-linux-arm64.tar.gz"
+    dest: /usr/local/bin
+    remote_src: true
+    extra_opts:
+      - --strip-components=1
+      - linux-arm64/helm
+    creates: /usr/local/bin/helm
+
+- name: Check for a saved Sealed Secrets key on the control machine
+  ansible.builtin.stat:
+    path: "{{ sealed_secrets_key_file }}"
+  register: saved_sealing_key
+  delegate_to: localhost
+  become: false
+
+- name: Create the Sealed Secrets namespace
+  kubernetes.core.k8s:
+    kubeconfig: "{{ kubeconfig_path }}"
+    kind: Namespace
+    name: "{{ sealed_secrets_namespace }}"
+    state: present
+
+- name: Restore the saved key before the controller starts (keeps SealedSecrets in Git decryptable)
+  kubernetes.core.k8s:
+    kubeconfig: "{{ kubeconfig_path }}"
+    namespace: "{{ sealed_secrets_namespace }}"
+    definition: "{{ lookup('ansible.builtin.file', sealed_secrets_key_file) | from_yaml_all | select | list }}"
+    state: present
+  when: saved_sealing_key.stat.exists
+
+- name: Read the ArgoCD chart definition shared with kustomize
+  ansible.builtin.set_fact:
+    argocd_chart: "{{ (lookup('ansible.builtin.file', gitops_dir ~ '/components/argocd/kustomization.yaml') | from_yaml).helmCharts[0] }}"
+
+- name: Copy the ArgoCD values shared with kustomize
+  ansible.builtin.copy:
+    src: "{{ gitops_dir }}/components/argocd/values.yaml"
+    dest: /etc/kubernetes/argocd-values.yaml
+    mode: "0600"
+
+- name: Install ArgoCD (it takes over its own release once the root app syncs)
+  kubernetes.core.helm:
+    kubeconfig: "{{ kubeconfig_path }}"
+    binary_path: /usr/local/bin/helm
+    name: "{{ argocd_chart.releaseName }}"
+    chart_ref: "{{ argocd_chart.name }}"
+    chart_repo_url: "{{ argocd_chart.repo }}"
+    chart_version: "{{ argocd_chart.version }}"
+    release_namespace: "{{ argocd_chart.namespace }}"
+    create_namespace: true
+    values_files:
+      - /etc/kubernetes/argocd-values.yaml
+    wait: true
+    wait_timeout: 10m
+    state: present
+
+- name: Apply the root Application
+  kubernetes.core.k8s:
+    kubeconfig: "{{ kubeconfig_path }}"
+    definition: "{{ lookup('ansible.builtin.template', 'root-app.yaml.j2') | from_yaml }}"
+    state: present
+
+- name: Wait for the Sealed Secrets controller key (deployed by ArgoCD, wave -2)
+  kubernetes.core.k8s_info:
+    kubeconfig: "{{ kubeconfig_path }}"
+    kind: Secret
+    namespace: "{{ sealed_secrets_namespace }}"
+    label_selectors:
+      - sealedsecrets.bitnami.com/sealed-secrets-key
+  register: sealing_keys
+  until: sealing_keys.resources | length > 0
+  retries: 60
+  delay: 10
+  when: not saved_sealing_key.stat.exists
+
+- name: Save the key on the control machine (gitignored secrets/, back it up)
+  ansible.builtin.copy:
+    content: |
+      {% for s in sealing_keys.resources %}
+      ---
+      {{ {'apiVersion': 'v1', 'kind': 'Secret', 'type': s.type,
+          'metadata': {'name': s.metadata.name, 'namespace': s.metadata.namespace, 'labels': s.metadata.labels},
+          'data': s.data} | to_nice_yaml }}
+      {% endfor %}
+    dest: "{{ sealed_secrets_key_file }}"
+    mode: "0600"
+  delegate_to: localhost
+  become: false
+  when: not saved_sealing_key.stat.exists

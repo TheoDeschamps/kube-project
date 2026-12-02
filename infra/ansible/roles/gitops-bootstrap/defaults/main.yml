@@ -1,0 +1,6 @@
+---
+helm_version: "v3.22.1"
+gitops_dir: "{{ playbook_dir }}/../../gitops"
+kubeconfig_path: /etc/kubernetes/admin.conf
+sealed_secrets_namespace: sealed-secrets
+sealed_secrets_key_file: "{{ playbook_dir }}/../secrets/sealed-secrets-key.yaml"

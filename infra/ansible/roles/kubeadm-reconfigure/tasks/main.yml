@@ -1,0 +1,102 @@
+---
+# Brings an EXISTING control plane in line with /etc/kubernetes/kubeadm-config.yaml.
+# Every step inspects the live state first: on a freshly initialized cluster
+# (or on a second run) nothing changes.
+
+- name: Read the API server certificate SANs
+  ansible.builtin.command: openssl x509 -in /etc/kubernetes/pki/apiserver.crt -noout -ext subjectAltName
+  register: apiserver_sans
+  changed_when: false
+
+- name: Regenerate the API server certificate with the Tailscale IP
+  when: kube1_tailscale_ip not in apiserver_sans.stdout
+  block:
+    - name: Move the current API server certificate and key aside
+      ansible.builtin.command: "mv /etc/kubernetes/pki/{{ item }} /etc/kubernetes/pki/{{ item }}.bak"
+      loop:
+        - apiserver.crt
+        - apiserver.key
+      changed_when: true
+
+    - name: Generate a new API server certificate from the kubeadm config
+      ansible.builtin.command: kubeadm init phase certs apiserver --config /etc/kubernetes/kubeadm-config.yaml
+      changed_when: true
+
+    - name: Restart the API server container so it loads the new certificate
+      ansible.builtin.shell: >
+        set -o pipefail &&
+        crictl --runtime-endpoint unix:///run/containerd/containerd.sock ps --name kube-apiserver -q
+        | xargs -r crictl --runtime-endpoint unix:///run/containerd/containerd.sock stop
+      args:
+        executable: /bin/bash
+      changed_when: true
+
+- name: Check which static pod manifests lack the new flags
+  ansible.builtin.command: "grep -qF -- '{{ item.flag }}' /etc/kubernetes/manifests/{{ item.file }}.yaml"
+  loop:
+    - { phase: "control-plane apiserver", file: kube-apiserver, flag: "--service-node-port-range=80-32767" }
+    - { phase: "control-plane controller-manager", file: kube-controller-manager, flag: "--bind-address=0.0.0.0" }
+    - { phase: "control-plane scheduler", file: kube-scheduler, flag: "--bind-address=0.0.0.0" }
+    - { phase: "etcd local", file: etcd, flag: "--listen-metrics-urls=http://0.0.0.0:2381" }
+  register: manifest_checks
+  changed_when: false
+  failed_when: manifest_checks.rc not in [0, 1]
+
+- name: Regenerate the static pod manifests that are out of date
+  ansible.builtin.command: "kubeadm init phase {{ item.item.phase }} --config /etc/kubernetes/kubeadm-config.yaml"
+  loop: "{{ manifest_checks.results | selectattr('rc', 'equalto', 1) | list }}"
+  loop_control:
+    label: "{{ item.item.file }}"
+  changed_when: true
+
+- name: Wait for the API server to be ready again
+  ansible.builtin.command: kubectl --kubeconfig /etc/kubernetes/admin.conf get --raw /readyz
+  register: apiserver_ready
+  until: apiserver_ready.rc == 0
+  retries: 30
+  delay: 10
+  changed_when: false
+
+- name: Read the cluster's stored kubeadm and kubelet configuration
+  ansible.builtin.command: "kubectl --kubeconfig /etc/kubernetes/admin.conf -n kube-system get configmap {{ item }} -o yaml"
+  loop:
+    - kubeadm-config
+    - kubelet-config
+    - kube-proxy
+  register: stored_configs
+  changed_when: false
+
+- name: Upload the kubeadm ClusterConfiguration (used by future joins/upgrades)
+  ansible.builtin.command: kubeadm init phase upload-config kubeadm --config /etc/kubernetes/kubeadm-config.yaml
+  when: "'service-node-port-range' not in stored_configs.results[0].stdout"
+  changed_when: true
+
+- name: Upload the kubelet configuration (picked up by role kubelet-config)
+  ansible.builtin.command: kubeadm init phase upload-config kubelet --config /etc/kubernetes/kubeadm-config.yaml
+  when: "'systemReserved' not in stored_configs.results[1].stdout"
+  changed_when: true
+
+- name: Re-apply the kube-proxy addon with the new metrics address
+  ansible.builtin.command: kubeadm init phase addon kube-proxy --config /etc/kubernetes/kubeadm-config.yaml
+  when: "'0.0.0.0:10249' not in stored_configs.results[2].stdout"
+  register: kube_proxy_reapplied
+  changed_when: true
+
+- name: Restart kube-proxy so it reads the new configuration
+  ansible.builtin.command: kubectl --kubeconfig /etc/kubernetes/admin.conf -n kube-system rollout restart daemonset kube-proxy
+  when: kube_proxy_reapplied is changed
+  changed_when: true
+
+- name: Read control-plane node taints
+  ansible.builtin.command: >
+    kubectl --kubeconfig /etc/kubernetes/admin.conf get nodes
+    -l node-role.kubernetes.io/control-plane -o jsonpath='{.items[*].spec.taints[*].key}'
+  register: control_plane_taints
+  changed_when: false
+
+- name: Remove the control-plane NoSchedule taint (kube-1 is also a worker)
+  ansible.builtin.command: >
+    kubectl --kubeconfig /etc/kubernetes/admin.conf taint nodes
+    -l node-role.kubernetes.io/control-plane node-role.kubernetes.io/control-plane:NoSchedule-
+  when: "'node-role.kubernetes.io/control-plane' in control_plane_taints.stdout"
+  changed_when: true

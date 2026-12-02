@@ -1,0 +1,19 @@
+# One ArgoCD Application per component, ordered by the
+# argocd.argoproj.io/sync-wave annotation. Applied by the root Application
+# (created by Ansible role gitops-bootstrap).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - sealed-secrets.yaml
+  - local-path.yaml
+  - efs-csi.yaml
+  - traefik.yaml
+  - cert-manager.yaml
+  - cert-manager-issuers.yaml
+  - argocd.yaml
+  - headlamp.yaml
+  - kube-prometheus-stack.yaml
+  - loki.yaml
+  - alloy.yaml
+components:
+  - ../shared/common

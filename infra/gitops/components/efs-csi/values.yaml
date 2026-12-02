@@ -1,0 +1,19 @@
+# Static provisioning only: the instances' IAM role has no EFS API rights, so
+# the controller (dynamic access points) is not deployed. Only the node
+# DaemonSet, which mounts the PVs (efs-utils, TLS in transit).
+controller:
+  create: false
+storageClasses: []
+node:
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {cpu: 500m, memory: 128Mi}
+sidecars:
+  livenessProbe:
+    resources:
+      requests: {cpu: 10m, memory: 16Mi}
+      limits: {cpu: 100m, memory: 32Mi}
+  nodeDriverRegistrar:
+    resources:
+      requests: {cpu: 10m, memory: 16Mi}
+      limits: {cpu: 100m, memory: 32Mi}

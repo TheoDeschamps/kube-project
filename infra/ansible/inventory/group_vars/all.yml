@@ -1,6 +1,18 @@
 ansible_user: ec2-user
 ansible_ssh_private_key_file: "{{ inventory_dir }}/../secrets/kube_project_id_ed25519"
-kubernetes_minor_version: "1.31"
+kubernetes_minor_version: "1.36"
 pod_network_cidr: "192.168.0.0/16"
-calico_version: "v3.28.0"
-control_plane_endpoint: "{{ hostvars['kube-1']['ansible_host'] }}"
+calico_version: "v3.33.1"
+
+# kube-1's addresses are kept apart on purpose: the cluster's own endpoint
+# (private IP, reachable by every node) must not depend on whichever address
+# Ansible uses to reach kube-1 (local, SSM, or Tailscale).
+kube1_private_ip: "10.0.0.49"
+kube1_tailscale_ip: "100.114.21.88"
+kube1_public_ip: "35.181.88.225"
+control_plane_endpoint: "{{ kube1_private_ip }}"
+
+# GitOps source followed by ArgoCD (single place: injected into every child
+# Application by the root Application). Switch to the school repo here.
+gitops_repo_url: "https://github.com/TheoDeschamps/kube-project.git"
+gitops_revision: "main"

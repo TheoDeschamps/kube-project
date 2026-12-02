@@ -1,2 +1,3 @@
 infra/ansible/secrets/
 infra/ansible/fetched/
+infra/gitops/**/charts/

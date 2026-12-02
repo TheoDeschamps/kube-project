@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: cert-manager
+helmCharts:
+  - name: cert-manager
+    repo: https://charts.jetstack.io
+    # v1.21.x supports Kubernetes 1.33 -> 1.36 (our target: 1.36).
+    version: v1.21.3
+    releaseName: cert-manager
+    namespace: cert-manager
+    valuesFile: values.yaml

@@ -1,0 +1,11 @@
+# Cluster-specific values consumed by kustomize replacements. Never applied to
+# the cluster (local-config). domain = kube-1's public IP with dashes +
+# sslip.io; must match kube1_public_ip in infra/ansible/inventory/group_vars/all.yml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cluster-settings
+  annotations:
+    config.kubernetes.io/local-config: "true"
+data:
+  domain: 35-181-88-225.sslip.io

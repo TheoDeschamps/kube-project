@@ -1,0 +1,135 @@
+# --- Control plane targets (exposed by the kubeadm config, see Ansible) ---
+kubeEtcd:
+  service:
+    port: 2381
+    targetPort: 2381
+# Controller-manager and scheduler serve metrics over https with kubeadm's
+# self-signed certs; the chart's default serviceMonitor.tlsConfig already sets
+# insecureSkipVerify: true (checked on chart 94.4.0).
+kubeControllerManager:
+  service:
+    port: 10257
+    targetPort: 10257
+  serviceMonitor:
+    https: true
+kubeScheduler:
+  service:
+    port: 10259
+    targetPort: 10259
+  serviceMonitor:
+    https: true
+kubeProxy:
+  service:
+    port: 10249
+    targetPort: 10249
+
+prometheusOperator:
+  # Webhook certs from cert-manager instead of Helm hook Jobs.
+  admissionWebhooks:
+    certManager:
+      enabled: true
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {cpu: 500m, memory: 128Mi}
+  prometheusConfigReloader:
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {cpu: 100m, memory: 64Mi}
+
+prometheus:
+  prometheusSpec:
+    replicas: 1
+    retention: 3d
+    retentionSize: 4GB
+    scrapeInterval: 60s
+    evaluationInterval: 60s
+    # Pick up ServiceMonitors/rules from any namespace (e.g. the app's repo).
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests: {cpu: 100m, memory: 512Mi}
+      limits: {cpu: 1500m, memory: 1Gi}
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests:
+              storage: 5Gi
+
+alertmanager:
+  alertmanagerSpec:
+    replicas: 1
+    secrets:
+      - alertmanager-discord   # mounted at /etc/alertmanager/secrets/alertmanager-discord/
+    resources:
+      requests: {cpu: 10m, memory: 64Mi}
+      limits: {cpu: 200m, memory: 128Mi}
+    storage:
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests:
+              storage: 1Gi
+  config:
+    route:
+      receiver: discord
+      group_by: [alertname, namespace]
+      routes:
+        - receiver: "null"
+          matchers:
+            - alertname = "Watchdog"
+        - receiver: "null"
+          matchers:
+            - severity = "info"
+    receivers:
+      - name: "null"
+      - name: discord
+        discord_configs:
+          - webhook_url_file: /etc/alertmanager/secrets/alertmanager-discord/webhook-url
+
+grafana:
+  replicas: 1
+  # Stateless: datasources and dashboards come from Git (values + ConfigMaps).
+  persistence:
+    enabled: false
+  # Helm test pod: meaningless under ArgoCD.
+  testFramework:
+    enabled: false
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  additionalDataSources:
+    - name: Loki
+      type: loki
+      access: proxy
+      url: http://loki.logging.svc.cluster.local:3100
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+    hosts:
+      - grafana.cluster-domain
+    tls:
+      - secretName: grafana-tls
+        hosts:
+          - grafana.cluster-domain
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {cpu: "1", memory: 256Mi}
+  sidecar:
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {cpu: 200m, memory: 64Mi}
+
+kube-state-metrics:
+  resources:
+    requests: {cpu: 10m, memory: 64Mi}
+    limits: {cpu: 200m, memory: 128Mi}
+
+prometheus-node-exporter:
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {cpu: 200m, memory: 64Mi}

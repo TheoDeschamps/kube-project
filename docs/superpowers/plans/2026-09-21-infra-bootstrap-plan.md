@@ -43,11 +43,15 @@ Tasks 4–9 (the roles and the site playbook) are unaffected — they still appl
 
 ## Follow-up work (not yet implemented)
 
+**Superseded — implemented by sub-project 2, phase 0** (see
+`2026-10-02-gitops-foundation-plan.md`, Tasks 2–4). Kept below as the
+original record.
+
 **Laptop-based execution via Tailscale.** Per instructor guidance
 (2026-09-24, see `docs/superpowers/PROJECT-NOTES.md`), Tailscale is
 considered network-layer infrastructure annex to the project, not part of
 the graded provisioning logic — so it's acceptable, once set up, for
-Ansible to run from the laptop against `kube-1`/`kube-2`/`kube-3` through
+Ansible to run from the operator PC (mother) against `kube-1`/`kube-2`/`kube-3` through
 it, rather than only from `kube-1` itself. Not implemented yet; when it is:
 
 - Add `inventory/hosts-tailscale.ini`: `kube-1` reached at its Tailscale IP

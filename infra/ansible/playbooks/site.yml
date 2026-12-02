@@ -7,15 +7,29 @@
     - containerd
     - kube-pkgs
 
-- name: Initialize the control plane
+- name: Initialize and configure the control plane
   hosts: control_plane
   become: true
   roles:
     - kubeadm-init
     - calico
+    - kubeadm-reconfigure
+    - efs-dirs
 
 - name: Join worker nodes
   hosts: workers
   become: true
   roles:
     - kubeadm-join
+
+- name: Apply the cluster kubelet configuration on every node
+  hosts: all
+  become: true
+  roles:
+    - kubelet-config
+
+- name: Bootstrap GitOps (ArgoCD + root Application)
+  hosts: control_plane
+  become: true
+  roles:
+    - gitops-bootstrap

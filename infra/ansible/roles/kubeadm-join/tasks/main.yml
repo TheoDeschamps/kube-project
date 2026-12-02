@@ -9,6 +9,7 @@
     src: "{{ playbook_dir }}/../fetched/join-command.sh"
   register: join_command_file
   delegate_to: localhost
+  become: false
   when: not kubelet_conf.stat.exists
 
 - name: Run kubeadm join

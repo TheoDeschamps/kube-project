@@ -1,0 +1,9 @@
+# Used by static PVs only (storageClassName: efs). Example PV:
+#   csi: {driver: efs.csi.aws.com, volumeHandle: "fs-0830b546aab35a39b:/kube-project/<subdir>"}
+#   mountOptions: [tls]
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: efs
+provisioner: efs.csi.aws.com
+reclaimPolicy: Retain

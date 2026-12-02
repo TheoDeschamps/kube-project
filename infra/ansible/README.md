@@ -4,28 +4,61 @@ Provisions a 3-node kubeadm cluster (kube-1 control plane, kube-2/kube-3
 workers) on the AWS VMs provided for the Kube project. Nodes run Amazon
 Linux 2023 (arm64).
 
-## Important: Ansible runs on kube-1, not your laptop
+## Two ways to run Ansible
 
-The security group only opens ports 80/443 to the internet — port 22 is
-never public, by design (the subject explicitly routes access through SSM
-instead of public SSH). The student IAM role also only allows the base
-interactive SSM session (`ssm:SendCommand` and the SSM SSH/port-forwarding
-documents are denied). So:
+The security group only opens ports 80/443 to the internet — port 22 and the
+API server (6443) are never public, by design (the subject routes access
+through SSM instead of public SSH), and the school-managed security group
+cannot be changed. The student IAM role also only allows the base interactive
+SSM session. So nothing is reachable directly from the operator PC; there are
+two transports:
 
-- Your laptop **cannot** SSH into any node directly.
-- **Ansible itself runs on `kube-1`**, reaching `kube-2`/`kube-3` over their
-  private VPC IPs (already allowed by the security group's self-referencing
-  rule), using a static inventory (`inventory/hosts.ini`).
-- Files get onto `kube-1` by `git clone`-ing this repo from GitHub (`kube-1`
-  has outbound internet access) — not by `scp` from the laptop.
+- **Default — from the operator PC "mother" over Tailscale**
+  (`inventory/hosts-tailscale.ini`): kube-1 is reached at its Tailscale IP,
+  kube-2/kube-3 through kube-1. See "Running from mother over Tailscale".
+- **Fallback — on kube-1 itself over SSM** (`inventory/hosts.ini`): no
+  Tailscale needed, e.g. for the very first bootstrap of a brand new
+  environment. kube-1 reaches kube-2/kube-3 over their private VPC IPs; files
+  get onto kube-1 by `git clone`-ing this repo from GitHub. See "First-time
+  setup" and "Provisioning the cluster" below.
 
 ## Prerequisites
 
-- AWS CLI v2 configured for SSO (`aws sso login`) — used from your laptop
+- AWS CLI v2 configured for SSO (`aws sso login`) — used from the operator PC
   only for discovery and opening SSM sessions, never to reach the nodes
   directly.
 - `session-manager-plugin` installed locally, to open
   `aws ssm start-session --target <instance-id>`.
+
+## Running from mother over Tailscale (default)
+
+Prerequisites on mother (WSL, clone `~/kube-project`, never `/mnt/d` — DrvFs
+breaks SSH key permissions):
+- Tailscale signed in; kube-1 reachable at `100.114.21.88`.
+- `secrets/kube_project_id_ed25519` present (gitignored, copy it once).
+- `ansible-galaxy collection install -r requirements.yml`.
+- `kubectl` 1.36 (Kubernetes apt repo `v1.36`).
+- For `ssh kube1` / `ssh kube2` from WSL itself: copy `ssh-config.example`
+  into WSL's `~/.ssh/config` too (the Windows `~/.ssh/config` is not seen by
+  WSL). Ansible does not need it: the inventory carries its own ProxyCommand.
+
+```bash
+cd ~/kube-project/infra/ansible
+ansible -i inventory/hosts-tailscale.ini all -m ping
+ansible-playbook -i inventory/hosts-tailscale.ini playbooks/site.yml
+export KUBECONFIG=$PWD/fetched/kubeconfig-tailscale
+kubectl get nodes
+```
+
+The playbook ends by bootstrapping GitOps (role `gitops-bootstrap`): it
+installs ArgoCD and the root Application; everything else is then reconciled
+from `infra/gitops` on branch `main` (see `infra/gitops/README.md`).
+
+**Sealed Secrets key**: the first run saves the controller's key to
+`secrets/sealed-secrets-key.yaml` (gitignored); later runs restore it before
+the controller starts so the SealedSecrets in Git stay decryptable. **Back
+this file up** (it is a private key). If you also run from kube-1 (fallback),
+copy the same file into kube-1's `secrets/` too.
 
 ## First-time setup (once per environment)
 
@@ -144,5 +177,5 @@ encrypted network, independent of the VPC.
   fixable from the client side — retry later, or escalate to module staff
   if it persists, since other groups sharing the same capacity pool are
   likely affected too.
-- To pull later changes made to this repo from your laptop, run
+- To pull later changes made to this repo from the operator PC, run
   `git pull` inside `~/kube-project` on `kube-1` (over its own SSM session).

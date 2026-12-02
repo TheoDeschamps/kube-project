@@ -1,0 +1,56 @@
+# Rendered by Ansible (role kubeadm-init). Single source of truth for the
+# cluster's kubeadm settings: used by `kubeadm init` on a fresh cluster and by
+# role kubeadm-reconfigure to bring an existing cluster in line.
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: InitConfiguration
+nodeRegistration:
+  # kube-1 is "control plane + worker" (subject): never apply the
+  # control-plane NoSchedule taint.
+  taints: []
+---
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: ClusterConfiguration
+controlPlaneEndpoint: "{{ control_plane_endpoint }}:6443"
+networking:
+  podSubnet: "{{ pod_network_cidr }}"
+apiServer:
+  certSANs:
+    - "{{ kube1_private_ip }}"
+    # kubectl/helm from mother reach the API server through Tailscale.
+    - "{{ kube1_tailscale_ip }}"
+  extraArgs:
+    # The security group only opens 80/443: Traefik's NodePort Service must
+    # be allowed to use them.
+    - name: service-node-port-range
+      value: "80-32767"
+# Expose control-plane metrics beyond localhost so Prometheus can scrape them
+# (otherwise kube-prometheus-stack alerts fire permanently). These ports are
+# not opened by the security group.
+controllerManager:
+  extraArgs:
+    - name: bind-address
+      value: "0.0.0.0"
+scheduler:
+  extraArgs:
+    - name: bind-address
+      value: "0.0.0.0"
+etcd:
+  local:
+    extraArgs:
+      - name: listen-metrics-urls
+        value: "http://0.0.0.0:2381"
+---
+apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+# Keep RAM/CPU aside for the OS and Kubernetes daemons (kube-1 also hosts
+# workloads, so the API server and etcd must not be starved).
+systemReserved:
+  cpu: 100m
+  memory: 200Mi
+kubeReserved:
+  cpu: 100m
+  memory: 200Mi
+---
+apiVersion: kubeproxy.config.k8s.io/v1alpha1
+kind: KubeProxyConfiguration
+metricsBindAddress: "0.0.0.0:10249"
