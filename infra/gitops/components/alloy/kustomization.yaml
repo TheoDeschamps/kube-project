@@ -4,7 +4,8 @@ namespace: logging
 helmCharts:
   - name: alloy
     repo: https://grafana.github.io/helm-charts
-    version: __PIN_ALLOY__
+    # 1.16.0 (Alloy v1.22.0); values keys and default env (HOSTNAME) checked.
+    version: 1.16.0
     releaseName: alloy
     namespace: logging
     valuesFile: values.yaml
