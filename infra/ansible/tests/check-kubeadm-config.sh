@@ -8,7 +8,9 @@ out=$(mktemp)
 # path built from inventory_dir) are meaningless for a local render.
 vars=$(mktemp --suffix=.yml)
 yq 'with_entries(select(.key | test("^ansible_") | not))' inventory/group_vars/all.yml > "$vars"
-if ! log=$(ansible localhost -c local -m ansible.builtin.template \
+# -i localhost,: an inline inventory, so ansible.cfg's default inventory (and
+# its group_vars) is not loaded behind our back.
+if ! log=$(ansible -i localhost, localhost -c local -m ansible.builtin.template \
     -a "src=roles/kubeadm-init/templates/kubeadm-config.yaml.j2 dest=$out" \
     -e @"$vars" 2>&1); then
   echo "FAIL could not render the template:"
