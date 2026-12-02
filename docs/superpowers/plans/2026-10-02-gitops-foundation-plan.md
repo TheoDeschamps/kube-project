@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** IN PROGRESS — Tasks 1–11 done (2026-12-02), phase 0 code complete; target Kubernetes 1.36. Tasks 1–16 are offline (files + local validation on
+**Status:** IN PROGRESS — Tasks 1–12 done (2026-12-02), phase 0 code complete; target Kubernetes 1.36. Tasks 1–16 are offline (files + local validation on
 the operator PC "mother"); Task 17 is the only one that touches the AWS
 cluster and needs a session where the VMs are up.
 
@@ -1917,7 +1917,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Consumes: `infra/gitops/components/argocd/{kustomization,values}.yaml` (Task 11); `cluster/apps/` (Tasks 6–11, 13–15); the Sealed Secrets controller name/namespace/label (Task 7).
 - Produces: ArgoCD release `argocd` in namespace `argocd`; Application `root` (path `infra/gitops/cluster/apps`); file `infra/ansible/secrets/sealed-secrets-key.yaml` on the control machine (restored on every later run before the controller starts).
 
-- [ ] **Step 1: Add the Git source to `inventory/group_vars/all.yml`** (append)
+- [x] **Step 1: Add the Git source to `inventory/group_vars/all.yml`** (append)
 
 ```yaml
 
@@ -1927,7 +1927,7 @@ gitops_repo_url: "https://github.com/TheoDeschamps/kube-project.git"
 gitops_revision: "main"
 ```
 
-- [ ] **Step 2: Add `kubernetes.core` to `requirements.yml`**
+- [x] **Step 2: Add `kubernetes.core` to `requirements.yml`**
 
 ```yaml
 collections:
@@ -1936,11 +1936,11 @@ collections:
   - name: kubernetes.core
 ```
 
-- [ ] **Step 3: Create `roles/gitops-bootstrap/defaults/main.yml`**
+- [x] **Step 3: Create `roles/gitops-bootstrap/defaults/main.yml`**
 
 ```yaml
 ---
-helm_version: __PIN_HELM__
+helm_version: "v3.22.1"   # pinned 2026-12-02 (latest v3, arm64 tarball verified)
 gitops_dir: "{{ playbook_dir }}/../../gitops"
 kubeconfig_path: /etc/kubernetes/admin.conf
 sealed_secrets_namespace: sealed-secrets
@@ -1952,7 +1952,7 @@ curl -s 'https://api.github.com/repos/helm/helm/releases?per_page=30' | yq -p js
 ```
 then `sed -i 's/__PIN_HELM__/"<tag>"/' infra/ansible/roles/gitops-bootstrap/defaults/main.yml`.
 
-- [ ] **Step 4: Create `roles/gitops-bootstrap/templates/root-app.yaml.j2`**
+- [x] **Step 4: Create `roles/gitops-bootstrap/templates/root-app.yaml.j2`**
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -1988,7 +1988,7 @@ spec:
       selfHeal: true
 ```
 
-- [ ] **Step 5: Create `roles/gitops-bootstrap/tasks/main.yml`**
+- [x] **Step 5: Create `roles/gitops-bootstrap/tasks/main.yml`**
 
 ```yaml
 ---
@@ -2098,7 +2098,7 @@ spec:
   when: not saved_sealing_key.stat.exists
 ```
 
-- [ ] **Step 6: Add the bootstrap play to `playbooks/site.yml`** (append)
+- [x] **Step 6: Add the bootstrap play to `playbooks/site.yml`** (append)
 
 ```yaml
 
@@ -2109,7 +2109,7 @@ spec:
     - gitops-bootstrap
 ```
 
-- [ ] **Step 7: Verify (offline)**
+- [x] **Step 7: Verify (offline)**
 
 Run (from `infra/ansible`):
 ```bash
@@ -2122,7 +2122,7 @@ ansible -i localhost, localhost -c local -m ansible.builtin.template -a "src=rol
 ```
 Expected: syntax OK; `OK: all localhost-delegated tasks set become: false`; `helm pinned`; the debug prints the pinned ArgoCD chart version; the patch shows the GitHub URL and `main`.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add infra/ansible
