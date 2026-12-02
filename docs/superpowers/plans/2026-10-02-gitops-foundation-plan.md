@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** IN PROGRESS — Tasks 1–7 done (2026-12-02), phase 0 code complete. Tasks 1–16 are offline (files + local validation on
+**Status:** IN PROGRESS — Tasks 1–8 done (2026-12-02), phase 0 code complete. Tasks 1–16 are offline (files + local validation on
 the operator PC "mother"); Task 17 is the only one that touches the AWS
 cluster and needs a session where the VMs are up.
 
@@ -1160,7 +1160,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Consumes: `cluster/shared/common`.
 - Produces: default StorageClass `local-path`; StorageClass `efs` (provisioner `efs.csi.aws.com`, never default) for static PVs with `volumeHandle: fs-0830b546aab35a39b:/kube-project/<subdir>` and `mountOptions: [tls]`.
 
-- [ ] **Step 1: Vendor the local-path manifest**
+- [x] **Step 1: Vendor the local-path manifest**
 
 Find the latest release tag on https://github.com/rancher/local-path-provisioner/releases, then:
 ```bash
@@ -1169,7 +1169,7 @@ curl -fsSL -o local-path-storage.yaml https://raw.githubusercontent.com/rancher/
 sed -i "1i # Vendored from rancher/local-path-provisioner <tag> (deploy/local-path-storage.yaml)." local-path-storage.yaml
 ```
 
-- [ ] **Step 2: Write the local-path base**
+- [x] **Step 2: Write the local-path base**
 
 `components/local-path/kustomization.yaml`:
 ```yaml
@@ -1210,7 +1210,7 @@ components:
   - ../../shared/common
 ```
 
-- [ ] **Step 3: Write the EFS base (unpinned)**
+- [x] **Step 3: Write the EFS base (unpinned)**
 
 `components/efs-csi/kustomization.yaml`:
 ```yaml
@@ -1271,14 +1271,14 @@ components:
   - ../../shared/common
 ```
 
-- [ ] **Step 4: Run validation — expect the pin failure**
+- [x] **Step 4: Run validation — expect the pin failure**
 
 Run: `infra/gitops/scripts/validate.sh cluster/overlays/local-path cluster/overlays/efs-csi`
 Expected: `ok   cluster/overlays/local-path`; `FAIL [repo] unpinned ...` for efs-csi.
 
-- [ ] **Step 5: Pin efs-csi** (repo `efs-csi/aws-efs-csi-driver`, token `__PIN_EFS_CSI__`). Check the keys exist: `helm show values efs-csi/aws-efs-csi-driver --version <v> | yq '.controller.create, .node.resources, .sidecars | keys'`. If `controller.create` is absent in that version, use the key the chart documents for disabling the controller Deployment instead, and say so in the commit message.
+- [x] **Step 5: Pin efs-csi** (repo `efs-csi/aws-efs-csi-driver`, token `__PIN_EFS_CSI__`). Check the keys exist: `helm show values efs-csi/aws-efs-csi-driver --version <v> | yq '.controller.create, .node.resources, .sidecars | keys'`. If `controller.create` is absent in that version, use the key the chart documents for disabling the controller Deployment instead, and say so in the commit message. **Done 2026-12-02: pinned 4.6.0 (driver 3.6.0), not 5.0.0 — driver 4.0.0 is a brand-new major (2026-11-30) whose changelog could not be reviewed; revisit later.**
 
-- [ ] **Step 6: Add the Applications**
+- [x] **Step 6: Add the Applications**
 
 `cluster/apps/local-path.yaml`:
 ```yaml
@@ -1343,12 +1343,12 @@ resources:
   - efs-csi.yaml
 ```
 
-- [ ] **Step 7: Run validation — must pass**
+- [x] **Step 7: Run validation — must pass**
 
 Run: `infra/gitops/scripts/validate.sh`
 Expected: `ok` for `cluster/apps`, `sealed-secrets`, `local-path`, `efs-csi`; exit 0.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add infra/gitops
