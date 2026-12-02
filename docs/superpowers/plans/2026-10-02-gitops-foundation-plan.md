@@ -10,13 +10,13 @@ cluster and needs a session where the VMs are up.
 
 **Architecture:** A "phase 0" extends the sub-project 1 Ansible code (Tailscale inventory for mother, kubeadm config file, in-place reconfiguration of the live cluster, kubelet reservations, EFS directory). A new `gitops-bootstrap` role then performs the only imperative GitOps step: restore the Sealed Secrets key, `helm install` ArgoCD with the same chart/values ArgoCD later manages itself, and apply a root Application. The root Application points at `infra/gitops/cluster/apps/` (one ArgoCD Application per component, ordered by sync-wave), each pointing at an overlay in `infra/gitops/cluster/overlays/<name>` that wraps a generic, reusable kustomize base in `infra/gitops/components/<name>` (Helm charts inflated via kustomize `helmCharts:`).
 
-**Tech Stack:** Ansible (`kubernetes.core`, `community.general`, `ansible.posix`), kubeadm 1.31 (API `v1beta4`), ArgoCD, kustomize (`--enable-helm`), Helm 3, Traefik, cert-manager, Sealed Secrets, local-path-provisioner, aws-efs-csi-driver, Headlamp, kube-prometheus-stack, Loki, Grafana Alloy. Local validation: kustomize, kubeconform, yq (mikefarah v4), kubeseal.
+**Tech Stack:** Ansible (`kubernetes.core`, `community.general`, `ansible.posix`), kubeadm 1.36 (API `v1beta4`), ArgoCD, kustomize (`--enable-helm`), Helm 3, Traefik, cert-manager, Sealed Secrets, local-path-provisioner, aws-efs-csi-driver, Headlamp, kube-prometheus-stack, Loki, Grafana Alloy. Local validation: kustomize, kubeconform, yq (mikefarah v4), kubeseal.
 
 **Spec:** [docs/superpowers/specs/2026-10-02-gitops-foundation-design.md](../specs/2026-10-02-gitops-foundation-design.md)
 
 ## Global Constraints
 
-- Kubernetes **1.31** (kubeadm config API `kubeadm.k8s.io/v1beta4`). Every chart version pinned must accept 1.31 (`kubeVersion` constraint in `Chart.yaml` empty or satisfied by 1.31.x).
+- Kubernetes **1.36** (kubeadm config API `kubeadm.k8s.io/v1beta4`) — revised 2026-12-02 from 1.31, which no maintained cert-manager supports (see the spec's "Révision du 2026-12-02"). Every chart version pinned must accept 1.36 (`kubeVersion` constraint in `Chart.yaml` empty or satisfied by 1.36.x) and, where the project publishes a support matrix, list 1.36.
 - Nodes: Amazon Linux 2023 **arm64** (`t4g.medium`); every image used must be multi-arch (all charts below are).
 - Operator machine = **PC fixe "mother"**, WSL clone `~/kube-project` (never run Ansible/ssh from `/mnt/d`). Fallback: `inventory/hosts.ini` run on kube-1 over SSM.
 - Addresses: `kube1_private_ip: 10.0.0.49`, `kube1_tailscale_ip: 100.114.21.88`, `kube1_public_ip: 35.181.88.225`; kube-2 `10.0.0.80`, kube-3 `10.0.0.93`.
@@ -103,7 +103,7 @@ helm show chart <repo>/<chart> --version <candidate> | yq '.kubeVersion, .appVer
 ```
 
 Pick the **highest non-prerelease version whose `kubeVersion` is empty or
-accepts 1.31.x**, then replace the token, e.g.:
+accepts 1.36.x**, then replace the token, e.g.:
 
 ```bash
 sed -i 's/__PIN_TRAEFIK__/<chosen-version>/' components/traefik/kustomization.yaml
@@ -130,7 +130,7 @@ for t in kubectl helm kustomize kubeconform yq kubeseal ansible; do printf '%-12
 
 - [x] **Step 2: Install the missing tools (official release sources, amd64)**
 
-kubectl 1.31 from the Kubernetes apt repo:
+kubectl 1.31 from the Kubernetes apt repo (as done on 2026-10-02; moved to 1.36 by Task 9b Step 3):
 ```bash
 curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.31/deb/Release.key | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
 echo 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.31/deb/ /' | sudo tee /etc/apt/sources.list.d/kubernetes.list
@@ -272,9 +272,9 @@ Replace the `control_plane_endpoint` line so the file reads:
 ```yaml
 ansible_user: ec2-user
 ansible_ssh_private_key_file: "{{ inventory_dir }}/../secrets/kube_project_id_ed25519"
-kubernetes_minor_version: "1.31"
+kubernetes_minor_version: "1.36"
 pod_network_cidr: "192.168.0.0/16"
-calico_version: "v3.28.0"
+calico_version: "v3.33.1"
 
 # kube-1's addresses are kept apart on purpose: the cluster's own endpoint
 # (private IP, reachable by every node) must not depend on whichever address
@@ -774,7 +774,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 # Offline checks for the infra GitOps repo. Builds each overlay exactly like
 # ArgoCD does (kustomize build --enable-helm) and enforces the project rules:
 #   - no unpinned chart version (__PIN_*) left
-#   - manifests valid against Kubernetes 1.31 / CRD schemas
+#   - manifests valid against Kubernetes 1.36 / CRD schemas
 #   - every Deployment/DaemonSet/StatefulSet container has CPU+RAM requests+limits
 #   - every resource carries app.kubernetes.io/part-of=kube-project
 #   - every Ingress has TLS, a cert-manager issuer and a host under the cluster domain
@@ -807,7 +807,7 @@ for dir in "${targets[@]}"; do
   if ! kustomize build --enable-helm "$dir" > "$out"; then
     report "$dir" "kustomize build failed"; continue
   fi
-  kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version 1.31.0 \
+  kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version 1.36.0 \
     -schema-location default -schema-location "$CRD_SCHEMAS" "$out" \
     || report "$dir" "schema validation failed"
 
@@ -1501,6 +1501,43 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 ---
 
+### Task 9b: Retarget Kubernetes 1.36 (offline)
+
+Added 2026-12-02 (spec "Révision du 2026-12-02"): no maintained cert-manager
+supports 1.31, the whole stack supports 1.36.
+
+**Files:**
+- Modify: `infra/ansible/inventory/group_vars/all.yml` (`kubernetes_minor_version: "1.36"`, `calico_version: "v3.33.1"`)
+- Modify: `infra/gitops/scripts/validate.sh` (validate against Kubernetes 1.36 schemas)
+
+**Interfaces:**
+- Consumes: Tasks 2–9.
+- Produces: Ansible targeting 1.36 / Calico v3.33.1 (applied by the rebuild in Task 17 Step 3c); `validate.sh` checking 1.36 schemas; `kubectl` 1.36 on mother.
+
+- [ ] **Step 1: Update `group_vars/all.yml`** — `kubernetes_minor_version: "1.36"`, `calico_version: "v3.33.1"`.
+
+- [ ] **Step 2: Update `validate.sh`** — header comment and `-kubernetes-version 1.36.0`.
+
+- [ ] **Step 3: Move kubectl to 1.36 on mother (WSL)**
+```bash
+curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.36/deb/Release.key | sudo gpg --dearmor --yes -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+echo 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.36/deb/ /' | sudo tee /etc/apt/sources.list.d/kubernetes.list
+sudo apt-get update && sudo apt-get install -y kubectl
+kubectl version --client
+```
+Expected: `Client Version: v1.36.x`.
+
+- [ ] **Step 4: Re-run all checks**
+```bash
+~/kube-project/infra/ansible/tests/check-localhost-become.sh && ~/kube-project/infra/ansible/tests/check-kubeadm-config.sh
+~/kube-project/infra/gitops/scripts/validate.sh
+```
+Expected: both Ansible tests OK; every overlay `ok` against 1.36, exit 0.
+
+- [ ] **Step 5: Commit**
+
+---
+
 ### Task 10: cert-manager and Let's Encrypt issuers (waves -1 and 0)
 
 **Files:**
@@ -1811,7 +1848,7 @@ replacements:
 - [ ] **Step 2: Run validation — expect the pin failure, then pin**
 
 Run: `infra/gitops/scripts/validate.sh cluster/overlays/argocd` → `FAIL [repo] unpinned ...`.
-Pin (repo `argo/argo-cd`, token `__PIN_ARGOCD__`). The ArgoCD version behind the chart (`appVersion`) must support Kubernetes 1.31 — check the "Tested versions" table in that ArgoCD release's docs (`https://argo-cd.readthedocs.io/en/<appVersion>/operator-manual/installation/#tested-versions`); if 1.31 is not listed, step down to the newest chart whose `appVersion` lists it. Check keys: `helm show values argo/argo-cd --version <v> | yq '.dex.enabled, .notifications.enabled, .applicationSet.replicas, .redisSecretInit, .server.ingress.tls'`.
+Pin (repo `argo/argo-cd`, token `__PIN_ARGOCD__`). The ArgoCD version behind the chart (`appVersion`) must support Kubernetes 1.36 — check the "Tested versions" table in that ArgoCD release's docs (`https://argo-cd.readthedocs.io/en/<appVersion>/operator-manual/installation/#tested-versions`); if 1.36 is not listed, step down to the newest chart whose `appVersion` lists it. Check keys: `helm show values argo/argo-cd --version <v> | yq '.dex.enabled, .notifications.enabled, .applicationSet.replicas, .redisSecretInit, .server.ingress.tls'`.
 
 - [ ] **Step 3: Assert host and URL substitution**
 
@@ -2905,6 +2942,27 @@ ssh kube1 'sudo tar -czf /root/etc-kubernetes-before-gitops.tgz -C / etc/kuberne
 Expected: the archive is listed (a few dozen KB). Rollback, if ever needed:
 `sudo tar -xzf /root/etc-kubernetes-before-gitops.tgz -C /` then
 `sudo systemctl restart kubelet`.
+
+- [ ] **Step 3c: Rebuild the cluster on Kubernetes 1.36 (destructive)**
+
+The existing cluster runs 1.31 (out of support). It hosts no application yet,
+so it is rebuilt from scratch rather than upgraded minor by minor. Manual and
+deliberate on purpose. `secrets/` (SSH key) is untouched; Step 3b's archive
+stays on kube-1 as a record.
+```bash
+ansible -i inventory/hosts-tailscale.ini all -b -m ansible.builtin.command -a "kubeadm reset -f"
+ansible -i inventory/hosts-tailscale.ini all -b -m ansible.builtin.command -a "dnf remove -y --disableexcludes=all kubelet kubeadm kubectl"
+ansible -i inventory/hosts-tailscale.ini all -b -m ansible.builtin.file -a "path=/etc/cni/net.d state=absent"
+ansible -i inventory/hosts-tailscale.ini all -b -m ansible.builtin.reboot
+```
+Why each line: `kubeadm reset` tears the cluster down on each node; the 1.31
+packages must go because role `kube-pkgs` installs with `state: present` and
+excludes them in `dnf.conf` (hence `--disableexcludes`); the old Calico CNI
+config is removed; the reboot clears the old cluster's iptables rules. Do
+**not** flush iptables by hand: Tailscale's rules live there too.
+Expected: every command succeeds on the 3 nodes; after the reboot,
+`ansible -i inventory/hosts-tailscale.ini all -m ping` answers `pong`
+(Tailscale comes back on its own on kube-1).
 
 - [ ] **Step 4: Run the playbook**
 
