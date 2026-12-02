@@ -12,5 +12,6 @@ resources:
   - cert-manager-issuers.yaml
   - argocd.yaml
   - headlamp.yaml
+  - kube-prometheus-stack.yaml
 components:
   - ../shared/common
