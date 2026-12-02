@@ -4,9 +4,17 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out=$(mktemp)
-ansible localhost -c local -m ansible.builtin.template \
-  -a "src=roles/kubeadm-init/templates/kubeadm-config.yaml.j2 dest=$out" \
-  -e @inventory/group_vars/all.yml >/dev/null
+# Only the project variables: ansible_* connection settings (e.g. the SSH key
+# path built from inventory_dir) are meaningless for a local render.
+vars=$(mktemp --suffix=.yml)
+yq 'with_entries(select(.key | test("^ansible_") | not))' inventory/group_vars/all.yml > "$vars"
+if ! log=$(ansible localhost -c local -m ansible.builtin.template \
+    -a "src=roles/kubeadm-init/templates/kubeadm-config.yaml.j2 dest=$out" \
+    -e @"$vars" 2>&1); then
+  echo "FAIL could not render the template:"
+  echo "$log"
+  exit 1
+fi
 fail=0
 check() { # description, yq expression, expected
   got=$(yq ea -N "$2" "$out")
