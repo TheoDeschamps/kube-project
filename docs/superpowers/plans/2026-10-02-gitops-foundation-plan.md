@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** IN PROGRESS — Tasks 1–2 done (2026-12-02). Tasks 1–16 are offline (files + local validation on
+**Status:** IN PROGRESS — Tasks 1–3 done (2026-12-02). Tasks 1–16 are offline (files + local validation on
 the operator PC "mother"); Task 17 is the only one that touches the AWS
 cluster and needs a session where the VMs are up.
 
@@ -336,7 +336,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Consumes: `control_plane_endpoint`, `kube1_private_ip`, `kube1_tailscale_ip`, `pod_network_cidr` (Task 2).
 - Produces: `/etc/kubernetes/kubeadm-config.yaml` on kube-1 (rendered every run) — the single source of truth read by `kubeadm-reconfigure` (Task 4); contains `--service-node-port-range=80-32767`, `--bind-address=0.0.0.0` (controller-manager, scheduler), etcd `--listen-metrics-urls=http://0.0.0.0:2381`, kube-proxy `metricsBindAddress: 0.0.0.0:10249`, kubelet `systemReserved`/`kubeReserved`, empty taints.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `infra/ansible/tests/check-kubeadm-config.sh`:
 ```bash
@@ -346,9 +346,19 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out=$(mktemp)
-ansible localhost -c local -o -m ansible.builtin.template \
-  -a "src=roles/kubeadm-init/templates/kubeadm-config.yaml.j2 dest=$out" \
-  -e @inventory/group_vars/all.yml >/dev/null
+# Only the project variables: ansible_* connection settings (e.g. the SSH key
+# path built from inventory_dir) are meaningless for a local render.
+vars=$(mktemp --suffix=.yml)
+yq 'with_entries(select(.key | test("^ansible_") | not))' inventory/group_vars/all.yml > "$vars"
+# -i localhost,: an inline inventory, so ansible.cfg's default inventory (and
+# its group_vars) is not loaded behind our back.
+if ! log=$(ansible -i localhost, localhost -c local -m ansible.builtin.template \
+    -a "src=roles/kubeadm-init/templates/kubeadm-config.yaml.j2 dest=$out" \
+    -e @"$vars" 2>&1); then
+  echo "FAIL could not render the template:"
+  echo "$log"
+  exit 1
+fi
 fail=0
 check() { # description, yq expression, expected
   got=$(yq ea -N "$2" "$out")
@@ -367,12 +377,12 @@ check "kubelet kube reservation" 'select(.kind=="KubeletConfiguration").kubeRese
 exit $fail
 ```
 
-- [ ] **Step 2: Run it to verify it fails**
+- [x] **Step 2: Run it to verify it fails**
 
 Run: `chmod +x infra/ansible/tests/check-kubeadm-config.sh && infra/ansible/tests/check-kubeadm-config.sh`
 Expected: non-zero exit — the template does not exist yet (`Could not find or access 'roles/kubeadm-init/templates/kubeadm-config.yaml.j2'`).
 
-- [ ] **Step 3: Create the template**
+- [x] **Step 3: Create the template**
 
 `infra/ansible/roles/kubeadm-init/templates/kubeadm-config.yaml.j2`:
 ```yaml
@@ -434,12 +444,12 @@ kind: KubeProxyConfiguration
 metricsBindAddress: "0.0.0.0:10249"
 ```
 
-- [ ] **Step 4: Run the test to verify it passes**
+- [x] **Step 4: Run the test to verify it passes**
 
 Run: `infra/ansible/tests/check-kubeadm-config.sh`
 Expected: 10 `ok` lines, exit 0.
 
-- [ ] **Step 5: Use the config file in `roles/kubeadm-init/tasks/main.yml`**
+- [x] **Step 5: Use the config file in `roles/kubeadm-init/tasks/main.yml`**
 
 Replace the `Run kubeadm init` task with:
 ```yaml
@@ -460,12 +470,12 @@ Replace the `Run kubeadm init` task with:
   when: not kubeadm_admin_conf.stat.exists
 ```
 
-- [ ] **Step 6: Syntax check**
+- [x] **Step 6: Syntax check**
 
 Run: `cd infra/ansible && ansible-playbook -i inventory/hosts-tailscale.ini playbooks/site.yml --syntax-check`
 Expected: `playbook: playbooks/site.yml`
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add infra/ansible/roles/kubeadm-init infra/ansible/tests/check-kubeadm-config.sh
@@ -2061,8 +2071,8 @@ ansible-galaxy collection install -r requirements.yml
 ansible-playbook -i inventory/hosts-tailscale.ini playbooks/site.yml --syntax-check
 tests/check-localhost-become.sh
 grep -n '__PIN_' roles/gitops-bootstrap/defaults/main.yml || echo "helm pinned"
-ansible localhost -c local -o -m ansible.builtin.debug -a "msg={{ (lookup('ansible.builtin.file', '../gitops/components/argocd/kustomization.yaml') | from_yaml).helmCharts[0].version }}"
-ansible localhost -c local -m ansible.builtin.template -a "src=roles/gitops-bootstrap/templates/root-app.yaml.j2 dest=/tmp/root-app.yaml" -e @inventory/group_vars/all.yml >/dev/null && yq '.spec.source.kustomize.patches[0].patch' /tmp/root-app.yaml
+ansible -i localhost, localhost -c local -m ansible.builtin.debug -a "msg={{ (lookup('ansible.builtin.file', '../gitops/components/argocd/kustomization.yaml') | from_yaml).helmCharts[0].version }}"
+ansible -i localhost, localhost -c local -m ansible.builtin.template -a "src=roles/gitops-bootstrap/templates/root-app.yaml.j2 dest=/tmp/root-app.yaml" -e @inventory/group_vars/all.yml >/dev/null && yq '.spec.source.kustomize.patches[0].patch' /tmp/root-app.yaml
 ```
 Expected: syntax OK; `OK: all localhost-delegated tasks set become: false`; `helm pinned`; the debug prints the pinned ArgoCD chart version; the patch shows the GitHub URL and `main`.
 
