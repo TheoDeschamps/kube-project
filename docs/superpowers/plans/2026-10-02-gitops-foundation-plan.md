@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** IN PROGRESS — Tasks 1–13 done (2026-12-02), phase 0 code complete; target Kubernetes 1.36. Tasks 1–16 are offline (files + local validation on
+**Status:** IN PROGRESS — Tasks 1–14 done (2026-12-02), phase 0 code complete; target Kubernetes 1.36. Tasks 1–16 are offline (files + local validation on
 the operator PC "mother"); Task 17 is the only one that touches the AWS
 cluster and needs a session where the VMs are up.
 
@@ -2284,7 +2284,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Consumes: control-plane metrics endpoints (Tasks 3–4), default StorageClass `local-path`, cert-manager (operator webhook certs), Loki Service `loki.logging.svc.cluster.local:3100` (Task 15).
 - Produces: Grafana Ingress `grafana.cluster-domain`; Secrets expected in namespace `monitoring` (sealed in Task 17): `grafana-admin` (keys `admin-user`, `admin-password`) and `alertmanager-discord` (key `webhook-url`); Prometheus selects every ServiceMonitor/PodMonitor/PrometheusRule in the cluster (no release label needed — used by the app in sub-project 4).
 
-- [ ] **Step 1: Write the base (unpinned)**
+- [x] **Step 1: Write the base (unpinned)**
 
 `components/kube-prometheus-stack/kustomization.yaml`:
 ```yaml
@@ -2307,20 +2307,21 @@ kubeEtcd:
   service:
     port: 2381
     targetPort: 2381
+# Controller-manager and scheduler serve metrics over https with kubeadm's
+# self-signed certs; the chart's default serviceMonitor.tlsConfig already sets
+# insecureSkipVerify: true (checked on chart 94.4.0).
 kubeControllerManager:
   service:
     port: 10257
     targetPort: 10257
   serviceMonitor:
     https: true
-    insecureSkipVerify: true
 kubeScheduler:
   service:
     port: 10259
     targetPort: 10259
   serviceMonitor:
     https: true
-    insecureSkipVerify: true
 kubeProxy:
   service:
     port: 10249
@@ -2398,6 +2399,9 @@ grafana:
   # Stateless: datasources and dashboards come from Git (values + ConfigMaps).
   persistence:
     enabled: false
+  # Helm test pod: meaningless under ArgoCD.
+  testFramework:
+    enabled: false
   admin:
     existingSecret: grafana-admin
     userKey: admin-user
@@ -2446,7 +2450,7 @@ components:
   - ../../shared/common
 ```
 
-- [ ] **Step 2: Validate (pin failure), pin, check keys**
+- [x] **Step 2: Validate (pin failure), pin, check keys**
 
 Run: `infra/gitops/scripts/validate.sh cluster/overlays/kube-prometheus-stack` → `FAIL [repo] unpinned ...`.
 Pin (repo `prometheus-community/kube-prometheus-stack`, token `__PIN_KPS__`). Check:
@@ -2456,7 +2460,9 @@ helm show chart prometheus-community/kube-prometheus-stack --version <v> | yq '.
 ```
 `discord_configs.webhook_url_file` needs Alertmanager ≥ 0.26: check `helm show values ... | yq '.alertmanager.alertmanagerSpec.image.tag'` (empty = chart appVersion default; confirm with `helm template` output image tag).
 
-- [ ] **Step 3: Add the Application** (`cluster/apps/kube-prometheus-stack.yaml`)
+**Done 2026-12-02: pinned 94.4.0 (Prometheus Operator v0.95.2). Findings: `serviceMonitor.insecureSkipVerify` does not exist in the chart (dead key removed; the default `tlsConfig` already skips verification); the Grafana subchart (14.7.0) now comes from `oci://ghcr.io/grafana-community/helm-charts`, so check its options in the embedded subchart (`helm pull ... --untar`, then `charts/grafana/values.yaml`); `grafana.testFramework.enabled: false` added (Helm test pod).**
+
+- [x] **Step 3: Add the Application** (`cluster/apps/kube-prometheus-stack.yaml`)
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -2488,7 +2494,7 @@ spec:
 ```
 Append `- kube-prometheus-stack.yaml` to `cluster/apps/kustomization.yaml`.
 
-- [ ] **Step 4: Run validation — must pass; assert key settings**
+- [x] **Step 4: Run validation — must pass; assert key settings**
 
 Run:
 ```bash
@@ -2497,7 +2503,7 @@ kustomize build --enable-helm infra/gitops/cluster/overlays/kube-prometheus-stac
 ```
 Expected: all `ok`; `3d 60s`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add infra/gitops
