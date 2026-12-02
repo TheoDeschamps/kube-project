@@ -4,7 +4,9 @@ namespace: kube-system
 helmCharts:
   - name: aws-efs-csi-driver
     repo: https://kubernetes-sigs.github.io/aws-efs-csi-driver
-    version: __PIN_EFS_CSI__
+    # 4.6.0 (driver 3.6.0), not 5.0.0: driver 4.0.0 is a new major released
+    # 2026-11-30, unverified for our static, controller-less, no-IAM setup.
+    version: 4.6.0
     releaseName: aws-efs-csi-driver
     namespace: kube-system
     valuesFile: values.yaml
