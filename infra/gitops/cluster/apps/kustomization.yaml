@@ -10,5 +10,6 @@ resources:
   - traefik.yaml
   - cert-manager.yaml
   - cert-manager-issuers.yaml
+  - argocd.yaml
 components:
   - ../shared/common
