@@ -38,19 +38,21 @@ for dir in "${targets[@]}"; do
     -schema-location default -schema-location "$CRD_SCHEMAS" "$out" \
     || report "$dir" "schema validation failed"
 
-  missing=$(yq ea -N 'select(.kind == "Deployment" or .kind == "DaemonSet" or .kind == "StatefulSet")
+  # `yq e` evaluates each document on its own; `yq ea` would merge all
+  # documents into one stream and cross-combine fields across resources.
+  missing=$(yq e -N 'select(.kind == "Deployment" or .kind == "DaemonSet" or .kind == "StatefulSet")
     | .metadata.name as $w | .spec.template.spec.containers[]
     | select(.resources.requests.cpu == null or .resources.requests.memory == null
              or .resources.limits.cpu == null or .resources.limits.memory == null)
     | $w + "/" + .name' "$out")
   [ -z "$missing" ] || report "$dir" "containers without full CPU/RAM requests+limits: $(echo $missing)"
 
-  unlabeled=$(yq ea -N 'select(.kind != null)
+  unlabeled=$(yq e -N 'select(.kind != null)
     | select(.metadata.labels."app.kubernetes.io/part-of" != "kube-project")
     | .kind + "/" + .metadata.name' "$out")
   [ -z "$unlabeled" ] || report "$dir" "resources without part-of=kube-project: $(echo $unlabeled)"
 
-  badingress=$(yq ea -N 'select(.kind == "Ingress")
+  badingress=$(yq e -N 'select(.kind == "Ingress")
     | select(.spec.tls == null
              or .metadata.annotations."cert-manager.io/cluster-issuer" == null
              or ([.spec.rules[].host | select(test("[.]" + strenv(DOMAIN) + "$") | not)] | length) > 0)
