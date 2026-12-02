@@ -7,5 +7,6 @@ resources:
   - sealed-secrets.yaml
   - local-path.yaml
   - efs-csi.yaml
+  - traefik.yaml
 components:
   - ../shared/common
