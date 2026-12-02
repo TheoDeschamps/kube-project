@@ -1,0 +1,20 @@
+---
+# The shared EFS (fs-0830b546aab35a39b) is mounted by the school on every node
+# at /mnt/efs. Static PVs point at sub-directories of /kube-project, which
+# must exist beforehand (no EFS API rights -> no dynamic access points).
+- name: Check that the school's EFS mount is present
+  ansible.builtin.command: findmnt -t nfs4 /mnt/efs
+  register: efs_mount
+  changed_when: false
+  failed_when: false
+
+- name: Fail clearly if /mnt/efs is not mounted
+  ansible.builtin.assert:
+    that: efs_mount.rc == 0
+    fail_msg: "/mnt/efs is not an NFS mount on {{ inventory_hostname }} - check /etc/fstab (fs-0830b546aab35a39b) before going further."
+
+- name: Create the project's root directory on the shared EFS
+  ansible.builtin.file:
+    path: /mnt/efs/kube-project
+    state: directory
+    mode: "0755"
