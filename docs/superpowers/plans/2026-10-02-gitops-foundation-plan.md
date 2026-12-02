@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** IN PROGRESS — Tasks 1–4 done (2026-12-02). Tasks 1–16 are offline (files + local validation on
+**Status:** IN PROGRESS — Tasks 1–5 done (2026-12-02), phase 0 code complete. Tasks 1–16 are offline (files + local validation on
 the operator PC "mother"); Task 17 is the only one that touches the AWS
 cluster and needs a session where the VMs are up.
 
@@ -697,7 +697,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Consumes: the school's EFS mount at `/mnt/efs` on kube-1.
 - Produces: directory `/mnt/efs/kube-project` (root for every static EFS PV: `fs-0830b546aab35a39b:/kube-project/<subdir>`).
 
-- [ ] **Step 1: Create `roles/efs-dirs/tasks/main.yml`**
+- [x] **Step 1: Create `roles/efs-dirs/tasks/main.yml`**
 
 ```yaml
 ---
@@ -722,7 +722,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
     mode: "0755"
 ```
 
-- [ ] **Step 2: Add the role to the control-plane play in `playbooks/site.yml`**
+- [x] **Step 2: Add the role to the control-plane play in `playbooks/site.yml`**
 
 ```yaml
 - name: Initialize and configure the control plane
@@ -735,12 +735,12 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
     - efs-dirs
 ```
 
-- [ ] **Step 3: Verify**
+- [x] **Step 3: Verify**
 
 Run: `cd infra/ansible && ansible-playbook -i inventory/hosts-tailscale.ini playbooks/site.yml --syntax-check`
 Expected: `playbook: playbooks/site.yml`
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add infra/ansible/roles/efs-dirs infra/ansible/playbooks/site.yml
