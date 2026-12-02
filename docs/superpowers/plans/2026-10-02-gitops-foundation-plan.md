@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** IN PROGRESS — Task 1 done (2026-10-02). Tasks 1–16 are offline (files + local validation on
+**Status:** IN PROGRESS — Tasks 1–2 done (2026-12-02). Tasks 1–16 are offline (files + local validation on
 the operator PC "mother"); Task 17 is the only one that touches the AWS
 cluster and needs a session where the VMs are up.
 
@@ -197,7 +197,7 @@ No commit (nothing in the repo changes).
 - Consumes: existing roles from sub-project 1.
 - Produces: group vars `kube1_private_ip`, `kube1_tailscale_ip`, `kube1_public_ip`, `control_plane_endpoint` (= `kube1_private_ip`); inventory `inventory/hosts-tailscale.ini` with groups `control_plane` (`kube-1`) and `workers` (`kube-2`, `kube-3`); file `fetched/kubeconfig-tailscale` written on the control machine by `kubeadm-init`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `infra/ansible/tests/check-localhost-become.sh`:
 ```bash
@@ -216,12 +216,12 @@ fi
 echo "OK: all localhost-delegated tasks set become: false"
 ```
 
-- [ ] **Step 2: Run it to verify it fails**
+- [x] **Step 2: Run it to verify it fails**
 
 Run: `chmod +x infra/ansible/tests/check-localhost-become.sh && infra/ansible/tests/check-localhost-become.sh`
 Expected: FAIL listing `Save the join command on the control machine` and `Read the join command from the control machine`.
 
-- [ ] **Step 3: Add `become: false` to the existing localhost tasks**
+- [x] **Step 3: Add `become: false` to the existing localhost tasks**
 
 In `roles/kubeadm-init/tasks/main.yml`, task `Save the join command on the control machine`:
 ```yaml
@@ -244,7 +244,7 @@ In `roles/kubeadm-join/tasks/main.yml`, task `Read the join command from the con
   when: not kubelet_conf.stat.exists
 ```
 
-- [ ] **Step 4: Append the Tailscale kubeconfig tasks to `roles/kubeadm-init/tasks/main.yml`** (after `Fetch kubeconfig to the control machine`)
+- [x] **Step 4: Append the Tailscale kubeconfig tasks to `roles/kubeadm-init/tasks/main.yml`** (after `Fetch kubeconfig to the control machine`)
 
 ```yaml
 - name: Read admin.conf for the Tailscale kubeconfig
@@ -261,12 +261,12 @@ In `roles/kubeadm-join/tasks/main.yml`, task `Read the join command from the con
   become: false
 ```
 
-- [ ] **Step 5: Run the test to verify it passes**
+- [x] **Step 5: Run the test to verify it passes**
 
 Run: `infra/ansible/tests/check-localhost-become.sh`
 Expected: `OK: all localhost-delegated tasks set become: false`
 
-- [ ] **Step 6: Decouple kube-1's addresses in `inventory/group_vars/all.yml`**
+- [x] **Step 6: Decouple kube-1's addresses in `inventory/group_vars/all.yml`**
 
 Replace the `control_plane_endpoint` line so the file reads:
 ```yaml
@@ -285,7 +285,7 @@ kube1_public_ip: "35.181.88.225"
 control_plane_endpoint: "{{ kube1_private_ip }}"
 ```
 
-- [ ] **Step 7: Create `inventory/hosts-tailscale.ini`**
+- [x] **Step 7: Create `inventory/hosts-tailscale.ini`**
 
 ```ini
 # Run Ansible from the operator PC ("mother") through Tailscale:
@@ -303,7 +303,7 @@ kube-3 ansible_host=10.0.0.93
 ansible_ssh_common_args='-o ProxyCommand="ssh -i {{ ansible_ssh_private_key_file }} -o StrictHostKeyChecking=accept-new -W %h:%p ec2-user@{{ kube1_tailscale_ip }}"'
 ```
 
-- [ ] **Step 8: Verify the inventory and the playbook syntax**
+- [x] **Step 8: Verify the inventory and the playbook syntax**
 
 Run (from `~/kube-project/infra/ansible`):
 ```bash
@@ -314,7 +314,7 @@ ansible-playbook -i inventory/hosts.ini playbooks/site.yml --syntax-check
 ```
 Expected: graph shows `control_plane: kube-1`, `workers: kube-2, kube-3`; kube-2's args contain `ProxyCommand`; both syntax checks print `playbook: playbooks/site.yml`.
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```bash
 git add infra/ansible/inventory infra/ansible/tests/check-localhost-become.sh infra/ansible/roles/kubeadm-init/tasks/main.yml infra/ansible/roles/kubeadm-join/tasks/main.yml
