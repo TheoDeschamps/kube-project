@@ -5,8 +5,11 @@ kind: Component
 resources:
   - cluster-settings.yaml
 labels:
+  # Project/scope marker on every resource. Own key on purpose: overwriting
+  # the standard app.kubernetes.io/part-of broke ArgoCD, which finds its own
+  # ConfigMaps/Secrets by part-of=argocd.
   - pairs:
-      app.kubernetes.io/part-of: kube-project
+      kube-project/scope: infra
     includeSelectors: false
     includeTemplates: true
 patches:

@@ -4,7 +4,7 @@
 #   - no unpinned chart version (__PIN_*) left
 #   - manifests valid against Kubernetes 1.36 / CRD schemas
 #   - every Deployment/DaemonSet/StatefulSet container has CPU+RAM requests+limits
-#   - every resource carries app.kubernetes.io/part-of=kube-project
+#   - every resource carries kube-project/scope=infra
 #   - every Ingress has TLS, a cert-manager issuer and a host under the cluster domain
 # Usage: scripts/validate.sh [dir ...]   (default: cluster/apps + all overlays)
 set -euo pipefail
@@ -49,9 +49,9 @@ for dir in "${targets[@]}"; do
   [ -z "$missing" ] || report "$dir" "containers without full CPU/RAM requests+limits: $(echo $missing)"
 
   unlabeled=$(yq e -N 'select(.kind != null)
-    | select(.metadata.labels."app.kubernetes.io/part-of" != "kube-project")
+    | select(.metadata.labels."kube-project/scope" != "infra")
     | .kind + "/" + .metadata.name' "$out")
-  [ -z "$unlabeled" ] || report "$dir" "resources without part-of=kube-project: $(echo $unlabeled)"
+  [ -z "$unlabeled" ] || report "$dir" "resources without kube-project/scope=infra: $(echo $unlabeled)"
 
   badingress=$(yq e -N 'select(.kind == "Ingress")
     | select(.spec.tls == null
