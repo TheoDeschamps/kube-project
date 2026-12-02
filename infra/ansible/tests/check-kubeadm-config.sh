@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out=$(mktemp)
-ansible localhost -c local -o -m ansible.builtin.template \
+ansible localhost -c local -m ansible.builtin.template \
   -a "src=roles/kubeadm-init/templates/kubeadm-config.yaml.j2 dest=$out" \
   -e @inventory/group_vars/all.yml >/dev/null
 fail=0
