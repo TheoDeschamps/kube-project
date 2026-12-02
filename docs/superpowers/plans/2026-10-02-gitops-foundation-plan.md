@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** IN PROGRESS — Tasks 1–10 done (2026-12-02), phase 0 code complete; target Kubernetes 1.36. Tasks 1–16 are offline (files + local validation on
+**Status:** IN PROGRESS — Tasks 1–11 done (2026-12-02), phase 0 code complete; target Kubernetes 1.36. Tasks 1–16 are offline (files + local validation on
 the operator PC "mother"); Task 17 is the only one that touches the AWS
 cluster and needs a session where the VMs are up.
 
@@ -1741,7 +1741,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Consumes: Traefik, cert-manager, `cluster/shared/common`.
 - Produces: `components/argocd/kustomization.yaml` whose `helmCharts[0]` (`name`, `repo`, `version`, `releaseName: argocd`, `namespace: argocd`) and `values.yaml` are **read by Ansible** (Task 12) for the bootstrap `helm install` — keep them the single definition. Ingress host `argocd.cluster-domain`; ConfigMap `argocd-cm` `url`.
 
-- [ ] **Step 1: Write the base (unpinned)**
+- [x] **Step 1: Write the base (unpinned)**
 
 `components/argocd/kustomization.yaml`:
 ```yaml
@@ -1845,12 +1845,12 @@ replacements:
           index: 1
 ```
 
-- [ ] **Step 2: Run validation — expect the pin failure, then pin**
+- [x] **Step 2: Run validation — expect the pin failure, then pin**
 
 Run: `infra/gitops/scripts/validate.sh cluster/overlays/argocd` → `FAIL [repo] unpinned ...`.
-Pin (repo `argo/argo-cd`, token `__PIN_ARGOCD__`). The ArgoCD version behind the chart (`appVersion`) must support Kubernetes 1.36 — check the "Tested versions" table in that ArgoCD release's docs (`https://argo-cd.readthedocs.io/en/<appVersion>/operator-manual/installation/#tested-versions`); if 1.36 is not listed, step down to the newest chart whose `appVersion` lists it. Check keys: `helm show values argo/argo-cd --version <v> | yq '.dex.enabled, .notifications.enabled, .applicationSet.replicas, .redisSecretInit, .server.ingress.tls'`.
+Pin (repo `argo/argo-cd`, token `__PIN_ARGOCD__`). The ArgoCD version behind the chart (`appVersion`) must support Kubernetes 1.36 — check the "Tested versions" table in that ArgoCD release's docs (`https://argo-cd.readthedocs.io/en/<appVersion>/operator-manual/installation/#tested-versions`); if 1.36 is not listed, step down to the newest chart whose `appVersion` lists it. Check keys: `helm show values argo/argo-cd --version <v> | yq '.dex.enabled, .notifications.enabled, .applicationSet.replicas, .redisSecretInit, .server.ingress.tls'`. **Done 2026-12-02: pinned 10.20.4 (Argo CD v3.6.4, tested on Kubernetes 1.34–1.37); all values keys checked.**
 
-- [ ] **Step 3: Assert host and URL substitution**
+- [x] **Step 3: Assert host and URL substitution**
 
 Run:
 ```bash
@@ -1858,7 +1858,7 @@ kustomize build --enable-helm infra/gitops/cluster/overlays/argocd | yq 'select(
 ```
 Expected: `argocd.35-181-88-225.sslip.io` and `https://argocd.35-181-88-225.sslip.io`.
 
-- [ ] **Step 4: Add the Application** (`cluster/apps/argocd.yaml`)
+- [x] **Step 4: Add the Application** (`cluster/apps/argocd.yaml`)
 
 No finalizer and `prune: false`: deleting/pruning this Application must never delete ArgoCD itself.
 ```yaml
@@ -1887,12 +1887,12 @@ spec:
 ```
 Append `- argocd.yaml` to `cluster/apps/kustomization.yaml`.
 
-- [ ] **Step 5: Run validation — must pass**
+- [x] **Step 5: Run validation — must pass**
 
 Run: `infra/gitops/scripts/validate.sh`
 Expected: all `ok`, exit 0.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add infra/gitops
