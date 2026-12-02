@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** IN PROGRESS — Tasks 1–6 done (2026-12-02), phase 0 code complete. Tasks 1–16 are offline (files + local validation on
+**Status:** IN PROGRESS — Tasks 1–7 done (2026-12-02), phase 0 code complete. Tasks 1–16 are offline (files + local validation on
 the operator PC "mother"); Task 17 is the only one that touches the AWS
 cluster and needs a session where the VMs are up.
 
@@ -786,7 +786,7 @@ export DOMAIN
 DOMAIN=$(yq '.data.domain' cluster/shared/common/cluster-settings.yaml)
 CRD_SCHEMAS='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
 fail=0
-report() { echo "FAIL [$1] $2"; fail=1; }
+report() { echo "FAIL [$1] $2"; fail=1; dir_fail=1; }
 
 if [ "$#" -gt 0 ]; then
   targets=("$@")
@@ -801,7 +801,9 @@ fi
 
 for dir in "${targets[@]}"; do
   dir=${dir%/}
-  out=$(mktemp)
+  dir_fail=0
+  # .yaml suffix: kubeconform silently ignores files without a YAML extension.
+  out=$(mktemp --suffix=.yaml)
   if ! kustomize build --enable-helm "$dir" > "$out"; then
     report "$dir" "kustomize build failed"; continue
   fi
@@ -809,19 +811,21 @@ for dir in "${targets[@]}"; do
     -schema-location default -schema-location "$CRD_SCHEMAS" "$out" \
     || report "$dir" "schema validation failed"
 
-  missing=$(yq ea -N 'select(.kind == "Deployment" or .kind == "DaemonSet" or .kind == "StatefulSet")
+  # `yq e` evaluates each document on its own; `yq ea` would merge all
+  # documents into one stream and cross-combine fields across resources.
+  missing=$(yq e -N 'select(.kind == "Deployment" or .kind == "DaemonSet" or .kind == "StatefulSet")
     | .metadata.name as $w | .spec.template.spec.containers[]
     | select(.resources.requests.cpu == null or .resources.requests.memory == null
              or .resources.limits.cpu == null or .resources.limits.memory == null)
     | $w + "/" + .name' "$out")
   [ -z "$missing" ] || report "$dir" "containers without full CPU/RAM requests+limits: $(echo $missing)"
 
-  unlabeled=$(yq ea -N 'select(.kind != null)
+  unlabeled=$(yq e -N 'select(.kind != null)
     | select(.metadata.labels."app.kubernetes.io/part-of" != "kube-project")
     | .kind + "/" + .metadata.name' "$out")
   [ -z "$unlabeled" ] || report "$dir" "resources without part-of=kube-project: $(echo $unlabeled)"
 
-  badingress=$(yq ea -N 'select(.kind == "Ingress")
+  badingress=$(yq e -N 'select(.kind == "Ingress")
     | select(.spec.tls == null
              or .metadata.annotations."cert-manager.io/cluster-issuer" == null
              or ([.spec.rules[].host | select(test("[.]" + strenv(DOMAIN) + "$") | not)] | length) > 0)
@@ -829,7 +833,7 @@ for dir in "${targets[@]}"; do
   [ -z "$badingress" ] || report "$dir" "Ingress without TLS/issuer/cluster-domain host: $(echo $badingress)"
 
   rm -f "$out"
-  [ "$fail" -eq 0 ] && echo "ok   $dir"
+  [ "$dir_fail" -eq 0 ] && echo "ok   $dir"
 done
 exit $fail
 ```
@@ -1045,7 +1049,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Consumes: `cluster/shared/common` (Task 6).
 - Produces: controller Deployment `sealed-secrets-controller` in namespace `sealed-secrets` (kubeseal flags `--controller-name sealed-secrets-controller --controller-namespace sealed-secrets`); its key Secrets carry label `sealedsecrets.bitnami.com/sealed-secrets-key`. Application template reused by Tasks 8–15 (same shape, different name/wave/namespace/path).
 
-- [ ] **Step 1: Write the base with an unpinned version (test fails)**
+- [x] **Step 1: Write the base with an unpinned version (test fails)**
 
 `components/sealed-secrets/kustomization.yaml`:
 ```yaml
@@ -1079,14 +1083,14 @@ components:
   - ../../shared/common
 ```
 
-- [ ] **Step 2: Run validation — expect the pin failure**
+- [x] **Step 2: Run validation — expect the pin failure**
 
 Run: `infra/gitops/scripts/validate.sh cluster/overlays/sealed-secrets`
 Expected: `FAIL [repo] unpinned chart version placeholder(s) left` (and a build failure for the invalid version).
 
-- [ ] **Step 3: Pin the chart** (procedure above; repo `sealed-secrets/sealed-secrets`, token `__PIN_SEALED_SECRETS__`). Check `helm show values sealed-secrets/sealed-secrets --version <v> | yq '.fullnameOverride, .resources'` returns keys (not an error).
+- [x] **Step 3: Pin the chart** (procedure above; repo `sealed-secrets/sealed-secrets`, token `__PIN_SEALED_SECRETS__`). Check `helm show values sealed-secrets/sealed-secrets --version <v> | yq '.fullnameOverride, .resources'` returns keys (not an error).
 
-- [ ] **Step 4: Add the Application**
+- [x] **Step 4: Add the Application**
 
 `cluster/apps/sealed-secrets.yaml`:
 ```yaml
@@ -1118,18 +1122,21 @@ spec:
       - CreateNamespace=true
       - ServerSideApply=true
 ```
-`cluster/apps/kustomization.yaml` → `resources:` becomes:
+`cluster/apps/kustomization.yaml` → `resources:` becomes (and the shared
+component is included so the Applications carry the project label):
 ```yaml
 resources:
   - sealed-secrets.yaml
+components:
+  - ../shared/common
 ```
 
-- [ ] **Step 5: Run validation — must pass**
+- [x] **Step 5: Run validation — must pass**
 
 Run: `infra/gitops/scripts/validate.sh`
 Expected: `ok   cluster/apps`, `ok   cluster/overlays/sealed-secrets`, exit 0.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add infra/gitops
