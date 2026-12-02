@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** IN PROGRESS — Tasks 1–8 done (2026-12-02), phase 0 code complete. Tasks 1–16 are offline (files + local validation on
+**Status:** IN PROGRESS — Tasks 1–9 done (2026-12-02), phase 0 code complete. Tasks 1–16 are offline (files + local validation on
 the operator PC "mother"); Task 17 is the only one that touches the AWS
 cluster and needs a session where the VMs are up.
 
@@ -1371,7 +1371,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Consumes: API server `--service-node-port-range=80-32767` (Tasks 3–4, live in Task 17).
 - Produces: default IngressClass `traefik`; Service `traefik` type NodePort with nodePorts 80 (`web`) and 443 (`websecure`); global HTTP→HTTPS redirect on `web`.
 
-- [ ] **Step 1: Write the base (unpinned)**
+- [x] **Step 1: Write the base (unpinned)**
 
 `components/traefik/kustomization.yaml`:
 ```yaml
@@ -1404,22 +1404,24 @@ providers:
 # the NodePort Service uses exactly those ports (API server range widened to
 # 80-32767 by Ansible). kube-proxy forwards to Traefik wherever it runs.
 service:
-  type: NodePort
   spec:
+    type: NodePort
     externalTrafficPolicy: Cluster
 ports:
   web:
     nodePort: 80
-    # Global HTTP -> HTTPS redirect (Let's Encrypt HTTP-01 follows it).
-    redirections:
-      entryPoint:
-        to: websecure
-        scheme: https
-        permanent: true
+    http:
+      # Global HTTP -> HTTPS redirect (Let's Encrypt HTTP-01 follows it).
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+          permanent: true
   websecure:
     nodePort: 443
-    tls:
-      enabled: true
+    http:
+      tls:
+        enabled: true
 ingressRoute:
   dashboard:
     enabled: false
@@ -1437,14 +1439,14 @@ components:
   - ../../shared/common
 ```
 
-- [ ] **Step 2: Run validation — expect the pin failure**
+- [x] **Step 2: Run validation — expect the pin failure**
 
 Run: `infra/gitops/scripts/validate.sh cluster/overlays/traefik`
 Expected: `FAIL [repo] unpinned chart version placeholder(s) left`.
 
-- [ ] **Step 3: Pin Traefik** (repo `traefik/traefik`, token `__PIN_TRAEFIK__`). Check the redirect key for that version: `helm show values traefik/traefik --version <v> | yq '.ports.web'`. If the chart exposes `redirectTo` instead of `redirections`, replace the `redirections:` block with `redirectTo: {port: websecure}` (older charts).
+- [x] **Step 3: Pin Traefik** (repo `traefik/traefik`, token `__PIN_TRAEFIK__`). Check where the options live for that version: `helm show values traefik/traefik --version <v> | yq '.ports.web.http, .ports.websecure.http.tls, .service.spec'` — in chart 42.x the Service type is `service.spec.type` (default `LoadBalancer`!), redirections and TLS sit under `ports.<name>.http`. Misplaced keys are silently ignored, so also assert the rendered Service type/nodePorts (Step 4) and the container args (`--entryPoints.web.http.redirections...`, `--entryPoints.websecure.http.tls=true`). **Done 2026-12-02: pinned 42.4.3 (Traefik v3.7.20), not 43.0.0 (new chart major not reviewed); values paths corrected accordingly.**
 
-- [ ] **Step 4: Assert the rendered Service**
+- [x] **Step 4: Assert the rendered Service**
 
 Run:
 ```bash
@@ -1452,7 +1454,7 @@ kustomize build --enable-helm infra/gitops/cluster/overlays/traefik | yq 'select
 ```
 Expected: `NodePort`, `web:80`, `websecure:443`.
 
-- [ ] **Step 5: Add the Application** (`cluster/apps/traefik.yaml`)
+- [x] **Step 5: Add the Application** (`cluster/apps/traefik.yaml`)
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -1483,12 +1485,12 @@ spec:
 ```
 Append `- traefik.yaml` to `cluster/apps/kustomization.yaml` resources.
 
-- [ ] **Step 6: Run validation — must pass**
+- [x] **Step 6: Run validation — must pass**
 
 Run: `infra/gitops/scripts/validate.sh`
 Expected: all `ok`, exit 0.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add infra/gitops
