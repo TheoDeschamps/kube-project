@@ -13,22 +13,24 @@ providers:
 # the NodePort Service uses exactly those ports (API server range widened to
 # 80-32767 by Ansible). kube-proxy forwards to Traefik wherever it runs.
 service:
-  type: NodePort
   spec:
+    type: NodePort
     externalTrafficPolicy: Cluster
 ports:
   web:
     nodePort: 80
-    # Global HTTP -> HTTPS redirect (Let's Encrypt HTTP-01 follows it).
-    redirections:
-      entryPoint:
-        to: websecure
-        scheme: https
-        permanent: true
+    http:
+      # Global HTTP -> HTTPS redirect (Let's Encrypt HTTP-01 follows it).
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+          permanent: true
   websecure:
     nodePort: 443
-    tls:
-      enabled: true
+    http:
+      tls:
+        enabled: true
 ingressRoute:
   dashboard:
     enabled: false

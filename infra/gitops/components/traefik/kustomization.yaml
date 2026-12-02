@@ -4,7 +4,8 @@ namespace: traefik
 helmCharts:
   - name: traefik
     repo: https://traefik.github.io/charts
-    version: __PIN_TRAEFIK__
+    # 42.4.3 (Traefik v3.7.20), not 43.0.0: new chart major not reviewed yet.
+    version: 42.4.3
     releaseName: traefik
     namespace: traefik
     includeCRDs: true
