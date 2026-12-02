@@ -7,12 +7,8 @@ configReloader:
 alloy:
   mounts:
     varlog: true   # /var/log/pods from the node
-  extraEnv:
-    # Only discover pods scheduled on this node.
-    - name: HOSTNAME
-      valueFrom:
-        fieldRef:
-          fieldPath: spec.nodeName
+  # The chart already sets HOSTNAME = spec.nodeName, used by the pipeline below
+  # to discover only the pods scheduled on this node.
   resources:
     requests: {cpu: 20m, memory: 96Mi}
     limits: {cpu: 500m, memory: 192Mi}
