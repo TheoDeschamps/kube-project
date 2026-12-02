@@ -2,7 +2,7 @@
 # Offline checks for the infra GitOps repo. Builds each overlay exactly like
 # ArgoCD does (kustomize build --enable-helm) and enforces the project rules:
 #   - no unpinned chart version (__PIN_*) left
-#   - manifests valid against Kubernetes 1.31 / CRD schemas
+#   - manifests valid against Kubernetes 1.36 / CRD schemas
 #   - every Deployment/DaemonSet/StatefulSet container has CPU+RAM requests+limits
 #   - every resource carries app.kubernetes.io/part-of=kube-project
 #   - every Ingress has TLS, a cert-manager issuer and a host under the cluster domain
@@ -35,7 +35,7 @@ for dir in "${targets[@]}"; do
   if ! kustomize build --enable-helm "$dir" > "$out"; then
     report "$dir" "kustomize build failed"; continue
   fi
-  kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version 1.31.0 \
+  kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version 1.36.0 \
     -schema-location default -schema-location "$CRD_SCHEMAS" "$out" \
     || report "$dir" "schema validation failed"
 
