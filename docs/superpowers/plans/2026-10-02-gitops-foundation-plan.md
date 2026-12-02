@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** IN PROGRESS — Tasks 1–3 done (2026-12-02). Tasks 1–16 are offline (files + local validation on
+**Status:** IN PROGRESS — Tasks 1–4 done (2026-12-02). Tasks 1–16 are offline (files + local validation on
 the operator PC "mother"); Task 17 is the only one that touches the AWS
 cluster and needs a session where the VMs are up.
 
@@ -498,7 +498,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Consumes: `/etc/kubernetes/kubeadm-config.yaml` (Task 3); `kube1_tailscale_ip`.
 - Produces: an existing cluster whose API server cert includes the Tailscale IP, whose static pods carry the new flags, whose `kubeadm-config`/`kubelet-config`/`kube-proxy` ConfigMaps match the file, every kubelet running with reservations, and no control-plane taint. Each step checks live state first, so a second run reports no change.
 
-- [ ] **Step 1: Create `roles/kubeadm-reconfigure/tasks/main.yml`**
+- [x] **Step 1: Create `roles/kubeadm-reconfigure/tasks/main.yml`**
 
 ```yaml
 ---
@@ -605,7 +605,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
   changed_when: true
 ```
 
-- [ ] **Step 2: Create `roles/kubelet-config/tasks/main.yml`**
+- [x] **Step 2: Create `roles/kubelet-config/tasks/main.yml`**
 
 ```yaml
 ---
@@ -624,7 +624,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
   notify: Restart kubelet
 ```
 
-- [ ] **Step 3: Create `roles/kubelet-config/handlers/main.yml`**
+- [x] **Step 3: Create `roles/kubelet-config/handlers/main.yml`**
 
 ```yaml
 ---
@@ -634,7 +634,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
     state: restarted
 ```
 
-- [ ] **Step 4: Wire the roles into `playbooks/site.yml`**
+- [x] **Step 4: Wire the roles into `playbooks/site.yml`**
 
 ```yaml
 ---
@@ -667,7 +667,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
     - kubelet-config
 ```
 
-- [ ] **Step 5: Verify (offline)**
+- [x] **Step 5: Verify (offline)**
 
 Run (from `infra/ansible`):
 ```bash
@@ -676,7 +676,7 @@ tests/check-localhost-become.sh
 ```
 Expected: `playbook: playbooks/site.yml`; `OK: all localhost-delegated tasks set become: false`. (Live behaviour is verified in Task 17.)
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add infra/ansible/roles/kubeadm-reconfigure infra/ansible/roles/kubelet-config infra/ansible/playbooks/site.yml
@@ -2883,6 +2883,19 @@ ansible -i inventory/hosts-tailscale.ini kube-1 -b -m ansible.builtin.template -
 ssh kube1 'sudo kubeadm config validate --config /etc/kubernetes/kubeadm-config.yaml'
 ```
 Expected: `ok` from `kubeadm config validate`.
+
+- [ ] **Step 3b: Snapshot the control plane configuration before changing it**
+
+`kubeadm-reconfigure` regenerates the API server certificate and the static
+pod manifests. Keep a copy of `/etc/kubernetes` on kube-1 (root-only, never
+copied to mother or Git: it holds the cluster's private keys) to roll back if
+needed:
+```bash
+ssh kube1 'sudo tar -czf /root/etc-kubernetes-before-gitops.tgz -C / etc/kubernetes && sudo ls -lh /root/etc-kubernetes-before-gitops.tgz'
+```
+Expected: the archive is listed (a few dozen KB). Rollback, if ever needed:
+`sudo tar -xzf /root/etc-kubernetes-before-gitops.tgz -C /` then
+`sudo systemctl restart kubelet`.
 
 - [ ] **Step 4: Run the playbook**
 
