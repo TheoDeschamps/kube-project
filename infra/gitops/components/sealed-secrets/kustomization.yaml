@@ -4,7 +4,7 @@ namespace: sealed-secrets
 helmCharts:
   - name: sealed-secrets
     repo: https://bitnami.github.io/sealed-secrets
-    version: __PIN_SEALED_SECRETS__
+    version: 2.22.0
     releaseName: sealed-secrets
     namespace: sealed-secrets
     includeCRDs: true
