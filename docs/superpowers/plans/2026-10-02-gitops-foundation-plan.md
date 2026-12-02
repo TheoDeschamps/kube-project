@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** IN PROGRESS — Tasks 1–14 done (2026-12-02), phase 0 code complete; target Kubernetes 1.36. Tasks 1–16 are offline (files + local validation on
+**Status:** IN PROGRESS — Tasks 1–15 done (2026-12-02), phase 0 code complete; target Kubernetes 1.36. Tasks 1–16 are offline (files + local validation on
 the operator PC "mother"); Task 17 is the only one that touches the AWS
 cluster and needs a session where the VMs are up.
 
@@ -2527,7 +2527,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Consumes: default StorageClass `local-path`.
 - Produces: Service `loki` in namespace `logging`, port 3100 (Grafana datasource from Task 14, Alloy push target); Alloy DaemonSet shipping `/var/log/pods` with labels `namespace`, `pod`, `container`, `app`.
 
-- [ ] **Step 1: Write the Loki base (unpinned)**
+- [x] **Step 1: Write the Loki base (unpinned)**
 
 `components/loki/kustomization.yaml`:
 ```yaml
@@ -2607,7 +2607,7 @@ components:
   - ../../shared/common
 ```
 
-- [ ] **Step 2: Write the Alloy base (unpinned)**
+- [x] **Step 2: Write the Alloy base (unpinned)**
 
 `components/alloy/kustomization.yaml`:
 ```yaml
@@ -2633,12 +2633,8 @@ configReloader:
 alloy:
   mounts:
     varlog: true   # /var/log/pods from the node
-  extraEnv:
-    # Only discover pods scheduled on this node.
-    - name: HOSTNAME
-      valueFrom:
-        fieldRef:
-          fieldPath: spec.nodeName
+  # The chart already sets HOSTNAME = spec.nodeName, used by the pipeline below
+  # to discover only the pods scheduled on this node.
   resources:
     requests: {cpu: 20m, memory: 96Mi}
     limits: {cpu: 500m, memory: 192Mi}
@@ -2709,7 +2705,7 @@ components:
   - ../../shared/common
 ```
 
-- [ ] **Step 3: Validate (pin failures), pin, check keys**
+- [x] **Step 3: Validate (pin failures), pin, check keys**
 
 Run: `infra/gitops/scripts/validate.sh cluster/overlays/loki cluster/overlays/alloy` → `FAIL [repo] unpinned ...`.
 Pin `grafana/loki` (`__PIN_LOKI__`) and `grafana/alloy` (`__PIN_ALLOY__`). Check:
@@ -2718,7 +2714,9 @@ helm show values grafana/loki --version <v> | yq '.deploymentMode, .chunksCache.
 helm show values grafana/alloy --version <v> | yq '.controller.type, .alloy.mounts.varlog, .alloy.configMap'
 ```
 
-- [ ] **Step 4: Assert the rendered Loki footprint**
+**Done 2026-12-02: pinned Loki 7.7.0 (Loki 3.6.20) and Alloy 1.16.0 (Alloy v1.22.0); all values keys checked. The Alloy chart already sets `HOSTNAME` (and `K8S_NODE_NAME`) from `spec.nodeName`, so the planned `extraEnv` was a duplicate and was removed. Rendered Loki has a single `StatefulSet/loki` (no memcached/gateway/minio/canary).**
+
+- [x] **Step 4: Assert the rendered Loki footprint**
 
 Run:
 ```bash
@@ -2726,7 +2724,7 @@ kustomize build --enable-helm infra/gitops/cluster/overlays/loki | yq 'select(.k
 ```
 Expected: only `StatefulSet/loki` (no memcached `chunks-cache`/`results-cache`, no `gateway`, no `minio`).
 
-- [ ] **Step 5: Add the Applications**
+- [x] **Step 5: Add the Applications**
 
 `cluster/apps/loki.yaml`:
 ```yaml
@@ -2786,12 +2784,12 @@ spec:
 ```
 Append `- loki.yaml` and `- alloy.yaml` to `cluster/apps/kustomization.yaml`.
 
-- [ ] **Step 6: Run validation — must pass**
+- [x] **Step 6: Run validation — must pass**
 
 Run: `infra/gitops/scripts/validate.sh`
 Expected: `ok` for `cluster/apps` and all 11 overlays, exit 0.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add infra/gitops
