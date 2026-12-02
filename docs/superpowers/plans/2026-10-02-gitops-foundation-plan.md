@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** IN PROGRESS — Tasks 1–5 done (2026-12-02), phase 0 code complete. Tasks 1–16 are offline (files + local validation on
+**Status:** IN PROGRESS — Tasks 1–6 done (2026-12-02), phase 0 code complete. Tasks 1–16 are offline (files + local validation on
 the operator PC "mother"); Task 17 is the only one that touches the AWS
 cluster and needs a session where the VMs are up.
 
@@ -766,7 +766,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Consumes: tools from Task 1.
 - Produces: `scripts/validate.sh [dir ...]` (default: `cluster/apps` + every `cluster/overlays/*/`), exit 0 only if every build passes the project rules; kustomize Component `cluster/shared/common` (adds `app.kubernetes.io/part-of: kube-project`, sets `cert-manager.io/cluster-issuer` on every Ingress, replaces `cluster-domain` in `spec.rules.0.host` / `spec.tls.0.hosts.0` of every Ingress with `data.domain` of ConfigMap `cluster-settings`); `cluster/apps/kustomization.yaml` listing Applications (empty for now).
 
-- [ ] **Step 1: Write the validation harness**
+- [x] **Step 1: Write the validation harness**
 
 `infra/gitops/scripts/validate.sh`:
 ```bash
@@ -834,7 +834,7 @@ done
 exit $fail
 ```
 
-- [ ] **Step 2: Write a known-bad fixture (proves the checks bite)**
+- [x] **Step 2: Write a known-bad fixture (proves the checks bite)**
 
 `infra/gitops/scripts/testdata/bad/kustomization.yaml`:
 ```yaml
@@ -878,7 +878,7 @@ spec:
               service: {name: no-limits, port: {number: 80}}
 ```
 
-- [ ] **Step 3: Create the shared cluster settings**
+- [x] **Step 3: Create the shared cluster settings**
 
 `infra/gitops/cluster/shared/common/cluster-settings.yaml`:
 ```yaml
@@ -936,7 +936,7 @@ replacements:
           index: 1
 ```
 
-- [ ] **Step 4: Create the (empty) Application list**
+- [x] **Step 4: Create the (empty) Application list**
 
 `infra/gitops/cluster/apps/kustomization.yaml`:
 ```yaml
@@ -948,24 +948,24 @@ kind: Kustomization
 resources: []
 ```
 
-- [ ] **Step 5: Ignore kustomize's Helm chart cache**
+- [x] **Step 5: Ignore kustomize's Helm chart cache**
 
 Append to `.gitignore`:
 ```gitignore
 infra/gitops/**/charts/
 ```
 
-- [ ] **Step 6: Run the harness on the bad fixture — must fail**
+- [x] **Step 6: Run the harness on the bad fixture — must fail**
 
 Run: `chmod +x infra/gitops/scripts/validate.sh && infra/gitops/scripts/validate.sh scripts/testdata/bad; echo "exit=$?"`
 Expected: `FAIL [scripts/testdata/bad] containers without full CPU/RAM requests+limits: no-limits/app`, a `part-of` failure, an Ingress failure (`no-tls`), `exit=1`.
 
-- [ ] **Step 7: Run the harness on the real tree — must pass**
+- [x] **Step 7: Run the harness on the real tree — must pass**
 
 Run: `infra/gitops/scripts/validate.sh; echo "exit=$?"`
 Expected: `ok   cluster/apps`, `exit=0`.
 
-- [ ] **Step 8: Write `infra/gitops/README.md`**
+- [x] **Step 8: Write `infra/gitops/README.md`**
 
 ```markdown
 # Infra GitOps repository
@@ -1022,7 +1022,7 @@ Edit the issuer in `cluster/shared/common/kustomization.yaml`
       > cluster/overlays/<component>/sealed/<name>.yaml
 ```
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```bash
 git add .gitignore infra/gitops
