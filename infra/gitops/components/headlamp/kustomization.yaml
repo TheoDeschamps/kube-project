@@ -4,7 +4,8 @@ namespace: headlamp
 helmCharts:
   - name: headlamp
     repo: https://kubernetes-sigs.github.io/headlamp/
-    version: __PIN_HEADLAMP__
+    # 0.46.0: latest release; values layout (ingress hosts/paths/tls) verified.
+    version: 0.46.0
     releaseName: headlamp
     namespace: headlamp
     valuesFile: values.yaml
