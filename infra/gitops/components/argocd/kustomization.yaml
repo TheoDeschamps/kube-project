@@ -6,7 +6,8 @@ namespace: argocd
 helmCharts:
   - name: argo-cd
     repo: https://argoproj.github.io/argo-helm
-    version: __PIN_ARGOCD__
+    # 10.20.4 = Argo CD v3.6.4, tested on Kubernetes 1.34 -> 1.37 (target: 1.36).
+    version: 10.20.4
     releaseName: argocd
     namespace: argocd
     includeCRDs: true
