@@ -1,0 +1,14 @@
+---
+# Applies the cluster-wide kubelet configuration (uploaded by kubeadm-init /
+# kubeadm-reconfigure) on this node, if it is not already in effect.
+- name: Check whether this kubelet already has the resource reservations
+  ansible.builtin.command: grep -q systemReserved /var/lib/kubelet/config.yaml
+  register: kubelet_reserved
+  changed_when: false
+  failed_when: kubelet_reserved.rc not in [0, 1]
+
+- name: Pull the cluster kubelet configuration onto this node
+  ansible.builtin.command: kubeadm upgrade node phase kubelet-config
+  when: kubelet_reserved.rc == 1
+  changed_when: true
+  notify: Restart kubelet
