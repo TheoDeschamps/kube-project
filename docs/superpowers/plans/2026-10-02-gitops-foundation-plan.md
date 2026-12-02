@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** IN PROGRESS — Tasks 1–9b done (2026-12-02), phase 0 code complete; target Kubernetes 1.36. Tasks 1–16 are offline (files + local validation on
+**Status:** IN PROGRESS — Tasks 1–10 done (2026-12-02), phase 0 code complete; target Kubernetes 1.36. Tasks 1–16 are offline (files + local validation on
 the operator PC "mother"); Task 17 is the only one that touches the AWS
 cluster and needs a session where the VMs are up.
 
@@ -1551,7 +1551,7 @@ Expected: both Ansible tests OK; every overlay `ok` against 1.36, exit 0.
 - Consumes: IngressClass `traefik` (Task 9).
 - Produces: ClusterIssuers `letsencrypt-staging` and `letsencrypt-prod` (HTTP-01 via IngressClass `traefik`, account `theo.deschamps@epitech.eu`) — referenced by name from the issuer patch in `cluster/shared/common`.
 
-- [ ] **Step 1: Write the cert-manager base (unpinned)**
+- [x] **Step 1: Write the cert-manager base (unpinned)**
 
 `components/cert-manager/kustomization.yaml`:
 ```yaml
@@ -1587,7 +1587,7 @@ cainjector:
     limits: {cpu: 200m, memory: 64Mi}
 ```
 
-- [ ] **Step 2: Write the issuers base**
+- [x] **Step 2: Write the issuers base**
 
 `components/cert-manager-issuers/cluster-issuers.yaml`:
 ```yaml
@@ -1649,12 +1649,12 @@ components:
   - ../../shared/common
 ```
 
-- [ ] **Step 3: Run validation — expect the pin failure, then pin**
+- [x] **Step 3: Run validation — expect the pin failure, then pin**
 
 Run: `infra/gitops/scripts/validate.sh cluster/overlays/cert-manager cluster/overlays/cert-manager-issuers`
-Expected: `FAIL [repo] unpinned ...`. Pin (repo `jetstack/cert-manager`, token `__PIN_CERT_MANAGER__`); check `helm show values jetstack/cert-manager --version <v> | yq '.crds, .startupapicheck.enabled'`.
+Expected: `FAIL [repo] unpinned ...`. Pin (repo `jetstack/cert-manager`, token `__PIN_CERT_MANAGER__`); check `helm show values jetstack/cert-manager --version <v> | yq '.crds, .startupapicheck.enabled'`. **Done 2026-12-02: pinned v1.21.3 (supports Kubernetes 1.33–1.36). This check revealed that no maintained cert-manager supports 1.31 → Task 9b. Note: cert-manager chart versions start with `v`.**
 
-- [ ] **Step 4: Add the Applications**
+- [x] **Step 4: Add the Applications**
 
 `cluster/apps/cert-manager.yaml`:
 ```yaml
@@ -1713,12 +1713,12 @@ spec:
 ```
 Append `- cert-manager.yaml` and `- cert-manager-issuers.yaml` to `cluster/apps/kustomization.yaml`.
 
-- [ ] **Step 5: Run validation — must pass**
+- [x] **Step 5: Run validation — must pass**
 
 Run: `infra/gitops/scripts/validate.sh`
 Expected: all `ok`, exit 0.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add infra/gitops
