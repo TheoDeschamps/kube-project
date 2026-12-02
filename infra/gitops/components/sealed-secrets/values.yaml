@@ -1,0 +1,5 @@
+# Fixed name so kubeseal's --controller-name is stable.
+fullnameOverride: sealed-secrets-controller
+resources:
+  requests: {cpu: 10m, memory: 64Mi}
+  limits: {cpu: 500m, memory: 128Mi}
