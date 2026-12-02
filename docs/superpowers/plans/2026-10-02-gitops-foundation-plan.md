@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** IN PROGRESS — Tasks 1–12 done (2026-12-02), phase 0 code complete; target Kubernetes 1.36. Tasks 1–16 are offline (files + local validation on
+**Status:** IN PROGRESS — Tasks 1–13 done (2026-12-02), phase 0 code complete; target Kubernetes 1.36. Tasks 1–16 are offline (files + local validation on
 the operator PC "mother"); Task 17 is the only one that touches the AWS
 cluster and needs a session where the VMs are up.
 
@@ -2145,7 +2145,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Consumes: Traefik, issuers, `cluster/shared/common`.
 - Produces: Ingress `headlamp.cluster-domain`; ServiceAccount `headlamp/headlamp-admin` bound to `cluster-admin` (temporary, removed in sub-project 3) for `kubectl create token headlamp-admin -n headlamp --duration=8h`.
 
-- [ ] **Step 1: Write the base (unpinned)**
+- [x] **Step 1: Write the base (unpinned)**
 
 `components/headlamp/kustomization.yaml`:
 ```yaml
@@ -2164,6 +2164,11 @@ resources:
 ```
 `components/headlamp/values.yaml`:
 ```yaml
+# Least privilege: the chart binds Headlamp's own pod ServiceAccount to
+# cluster-admin by default. Disable it: what a user can do comes from the
+# token they log in with (temporary SA token now, OIDC in sub-project 3).
+clusterRoleBinding:
+  create: false
 replicaCount: 1
 resources:
   requests: {cpu: 10m, memory: 64Mi}
@@ -2213,12 +2218,14 @@ components:
   - ../../shared/common
 ```
 
-- [ ] **Step 2: Validate (pin failure), pin, check keys**
+- [x] **Step 2: Validate (pin failure), pin, check keys**
 
 Run: `infra/gitops/scripts/validate.sh cluster/overlays/headlamp` → `FAIL [repo] unpinned ...`.
 Pin (repo `headlamp/headlamp`, token `__PIN_HEADLAMP__`); check `helm show values headlamp/headlamp --version <v> | yq '.ingress'` matches the `hosts[].paths[].{path,type}` / `tls` shape used above (adapt `type` to the chart's expected key if it differs).
 
-- [ ] **Step 3: Add the Application** (`cluster/apps/headlamp.yaml`)
+**Done 2026-12-02: pinned 0.46.0. The chart binds its own pod ServiceAccount to cluster-admin by default (`clusterRoleBinding.create: true`, also clashing by name with `headlamp-admin`) → disabled above (least privilege).**
+
+- [x] **Step 3: Add the Application** (`cluster/apps/headlamp.yaml`)
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -2249,12 +2256,12 @@ spec:
 ```
 Append `- headlamp.yaml` to `cluster/apps/kustomization.yaml`.
 
-- [ ] **Step 4: Run validation — must pass; assert the host**
+- [x] **Step 4: Run validation — must pass; assert the host**
 
 Run: `infra/gitops/scripts/validate.sh && kustomize build --enable-helm infra/gitops/cluster/overlays/headlamp | yq 'select(.kind=="Ingress") | .spec.rules[0].host, .metadata.annotations."cert-manager.io/cluster-issuer"'`
 Expected: all `ok`; `headlamp.35-181-88-225.sslip.io`, `letsencrypt-staging`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add infra/gitops
