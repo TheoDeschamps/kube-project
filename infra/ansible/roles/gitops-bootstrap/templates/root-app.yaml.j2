@@ -1,0 +1,31 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: "{{ gitops_repo_url }}"
+    targetRevision: "{{ gitops_revision }}"
+    path: infra/gitops/cluster/apps
+    kustomize:
+      patches:
+        # Child Applications follow the same repo/branch as this one, so the
+        # Git source is defined once (Ansible group_vars).
+        - target:
+            kind: Application
+          patch: |-
+            - op: replace
+              path: /spec/source/repoURL
+              value: "{{ gitops_repo_url }}"
+            - op: replace
+              path: /spec/source/targetRevision
+              value: "{{ gitops_revision }}"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
