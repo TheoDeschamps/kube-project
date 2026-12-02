@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** IN PROGRESS — Tasks 1–15 done (2026-12-02), phase 0 code complete; target Kubernetes 1.36. Tasks 1–16 are offline (files + local validation on
+**Status:** IN PROGRESS — Tasks 1–16 done (2026-12-02): all offline work complete, only Task 17 (live rollout on AWS) remains; target Kubernetes 1.36. Tasks 1–16 are offline (files + local validation on
 the operator PC "mother"); Task 17 is the only one that touches the AWS
 cluster and needs a session where the VMs are up.
 
@@ -2815,7 +2815,7 @@ written only after explicit approval, one at a time.**
 - Consumes: everything above.
 - Produces: up-to-date docs (mandatory deliverable per the subject: provisioning, setup steps, commands).
 
-- [ ] **Step 1: `PROJECT-NOTES.md`** — append under "Instructor guidance log":
+- [x] **Step 1: `PROJECT-NOTES.md`** — append under "Instructor guidance log":
 
 ```markdown
 ### 2026-10-02 — Operate from the main PC through Tailscale
@@ -2835,7 +2835,7 @@ stays as the fallback.
 ```
 and in the 2026-09-24 "Ansible should support laptop execution" entry, replace "laptop" with "PC fixe (mother)" and change "Status: documented, not yet implemented." to "Status: implemented by sub-project 2 phase 0 (see the 2026-10-02 entry)."
 
-- [ ] **Step 2: `DISCOVERY.md`** — append:
+- [x] **Step 2: `DISCOVERY.md`** — append:
 
 ```markdown
 ## Node capacity (measured 2026-10-02)
@@ -2862,7 +2862,7 @@ and in the 2026-09-24 "Ansible should support laptop execution" entry, replace "
   same for the student SSO role → static provisioning only.
 ```
 
-- [ ] **Step 3: `infra/ansible/README.md`** — add a section "Running from mother over Tailscale (default)" before "Provisioning the cluster":
+- [x] **Step 3: `infra/ansible/README.md`** — add a section "Running from mother over Tailscale (default)" before "Provisioning the cluster":
 
 ```markdown
 ## Running from mother over Tailscale (default)
@@ -2891,9 +2891,9 @@ The SSM-only flow below (`inventory/hosts.ini`, run on kube-1) remains the
 fallback when Tailscale is unavailable.
 ```
 
-- [ ] **Step 4: Sub-project 1 plan** — in "Follow-up work (not yet implemented)", replace "from the laptop" / "the laptop" with "from the operator PC (mother)" and add at the top of that section: "**Superseded:** implemented by sub-project 2, phase 0 — see `2026-10-02-gitops-foundation-plan.md` Tasks 2–4."
+- [x] **Step 4: Sub-project 1 plan** — in "Follow-up work (not yet implemented)", replace "from the laptop" / "the laptop" with "from the operator PC (mother)" and add at the top of that section: "**Superseded:** implemented by sub-project 2, phase 0 — see `2026-10-02-gitops-foundation-plan.md` Tasks 2–4."
 
-- [ ] **Step 5: Commit** (once all four are approved and written)
+- [x] **Step 5: Commit** (once all four are approved and written)
 
 ```bash
 git add docs/superpowers/PROJECT-NOTES.md infra/ansible/DISCOVERY.md infra/ansible/README.md docs/superpowers/plans/2026-09-21-infra-bootstrap-plan.md
