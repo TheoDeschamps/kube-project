@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** IN PROGRESS — Tasks 1–9 done (2026-12-02), phase 0 code complete. Tasks 1–16 are offline (files + local validation on
+**Status:** IN PROGRESS — Tasks 1–9b done (2026-12-02), phase 0 code complete; target Kubernetes 1.36. Tasks 1–16 are offline (files + local validation on
 the operator PC "mother"); Task 17 is the only one that touches the AWS
 cluster and needs a session where the VMs are up.
 
@@ -1514,11 +1514,11 @@ supports 1.31, the whole stack supports 1.36.
 - Consumes: Tasks 2–9.
 - Produces: Ansible targeting 1.36 / Calico v3.33.1 (applied by the rebuild in Task 17 Step 3c); `validate.sh` checking 1.36 schemas; `kubectl` 1.36 on mother.
 
-- [ ] **Step 1: Update `group_vars/all.yml`** — `kubernetes_minor_version: "1.36"`, `calico_version: "v3.33.1"`.
+- [x] **Step 1: Update `group_vars/all.yml`** — `kubernetes_minor_version: "1.36"`, `calico_version: "v3.33.1"`.
 
-- [ ] **Step 2: Update `validate.sh`** — header comment and `-kubernetes-version 1.36.0`.
+- [x] **Step 2: Update `validate.sh`** — header comment and `-kubernetes-version 1.36.0`.
 
-- [ ] **Step 3: Move kubectl to 1.36 on mother (WSL)**
+- [x] **Step 3: Move kubectl to 1.36 on mother (WSL)**
 ```bash
 curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.36/deb/Release.key | sudo gpg --dearmor --yes -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
 echo 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.36/deb/ /' | sudo tee /etc/apt/sources.list.d/kubernetes.list
@@ -1527,14 +1527,14 @@ kubectl version --client
 ```
 Expected: `Client Version: v1.36.x`.
 
-- [ ] **Step 4: Re-run all checks**
+- [x] **Step 4: Re-run all checks**
 ```bash
 ~/kube-project/infra/ansible/tests/check-localhost-become.sh && ~/kube-project/infra/ansible/tests/check-kubeadm-config.sh
 ~/kube-project/infra/gitops/scripts/validate.sh
 ```
 Expected: both Ansible tests OK; every overlay `ok` against 1.36, exit 0.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ---
 
