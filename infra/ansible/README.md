@@ -177,5 +177,5 @@ encrypted network, independent of the VPC.
   fixable from the client side — retry later, or escalate to module staff
   if it persists, since other groups sharing the same capacity pool are
   likely affected too.
-- To pull later changes made to this repo from your laptop, run
+- To pull later changes made to this repo from the operator PC, run
   `git pull` inside `~/kube-project` on `kube-1` (over its own SSM session).
