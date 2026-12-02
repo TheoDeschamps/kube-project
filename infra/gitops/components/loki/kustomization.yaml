@@ -4,7 +4,8 @@ namespace: logging
 helmCharts:
   - name: loki
     repo: https://grafana.github.io/helm-charts
-    version: __PIN_LOKI__
+    # 7.7.0 (Loki 3.6.20); all values keys checked.
+    version: 7.7.0
     releaseName: loki
     namespace: logging
     valuesFile: values.yaml
