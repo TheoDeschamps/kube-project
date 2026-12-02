@@ -4,3 +4,15 @@ resources:
   - ../../../components/traefik
 components:
   - ../../shared/common
+patches:
+  # Traefik runs behind a NodePort (no cloud load balancer), so it has no
+  # address to publish in Ingress status, and ArgoCD keeps every Ingress
+  # "Progressing" forever. Publish kube-1's public IP, the real entry point
+  # (must match kube1_public_ip in Ansible group_vars / cluster-settings).
+  - target:
+      kind: Deployment
+      name: traefik
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --providers.kubernetesingress.ingressendpoint.ip=35.181.88.225
