@@ -35,6 +35,19 @@
     dest: "{{ playbook_dir }}/../fetched/kubeconfig"
     flat: true
 
+- name: Read admin.conf for the Tailscale kubeconfig
+  ansible.builtin.slurp:
+    src: /etc/kubernetes/admin.conf
+  register: admin_conf
+
+- name: Save a kubeconfig that reaches the API server over Tailscale
+  ansible.builtin.copy:
+    content: "{{ admin_conf.content | b64decode | regex_replace('server: https://\\S+', 'server: https://' ~ kube1_tailscale_ip ~ ':6443') }}"
+    dest: "{{ playbook_dir }}/../fetched/kubeconfig-tailscale"
+    mode: "0600"
+  delegate_to: localhost
+  become: false
+
 - name: Generate a fresh kubeadm join command
   ansible.builtin.command: kubeadm token create --print-join-command
   register: kubeadm_join_command
@@ -46,3 +59,4 @@
     dest: "{{ playbook_dir }}/../fetched/join-command.sh"
     mode: "0600"
   delegate_to: localhost
+  become: false
