@@ -11,5 +11,6 @@ resources:
   - cert-manager.yaml
   - cert-manager-issuers.yaml
   - argocd.yaml
+  - headlamp.yaml
 components:
   - ../shared/common
