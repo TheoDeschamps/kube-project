@@ -27,3 +27,9 @@
   become: true
   roles:
     - kubelet-config
+
+- name: Bootstrap GitOps (ArgoCD + root Application)
+  hosts: control_plane
+  become: true
+  roles:
+    - gitops-bootstrap
