@@ -29,7 +29,8 @@ fi
 
 for dir in "${targets[@]}"; do
   dir=${dir%/}
-  out=$(mktemp)
+  # .yaml suffix: kubeconform silently ignores files without a YAML extension.
+  out=$(mktemp --suffix=.yaml)
   if ! kustomize build --enable-helm "$dir" > "$out"; then
     report "$dir" "kustomize build failed"; continue
   fi
