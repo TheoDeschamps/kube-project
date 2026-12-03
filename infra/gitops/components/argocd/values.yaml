@@ -33,9 +33,11 @@ applicationSet:
     requests: {cpu: 10m, memory: 32Mi}
     limits: {cpu: 200m, memory: 64Mi}
 controller:
+  # It caches every managed resource cluster-wide; at 512Mi it was OOMKilled and
+  # page-cache thrashing (~125MB/s of re-reads) on the live cluster (2026-12-03).
   resources:
-    requests: {cpu: 100m, memory: 256Mi}
-    limits: {cpu: "1", memory: 512Mi}
+    requests: {cpu: 100m, memory: 512Mi}
+    limits: {cpu: "1", memory: 1Gi}
 repoServer:
   resources:
     requests: {cpu: 50m, memory: 256Mi}
