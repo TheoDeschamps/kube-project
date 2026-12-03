@@ -140,6 +140,11 @@ grafana:
     resources:
       requests: {cpu: 10m, memory: 64Mi}
       limits: {cpu: 200m, memory: 256Mi}
+    # Write datasources in an init container, before Grafana starts: as a
+    # parallel sidecar it wrote them after Grafana's startup provisioning, and
+    # the reload never landed ("No data sources defined" on the live cluster).
+    datasources:
+      initDatasources: true
 
 kube-state-metrics:
   resources:
