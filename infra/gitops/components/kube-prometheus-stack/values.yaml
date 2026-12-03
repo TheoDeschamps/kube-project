@@ -120,9 +120,11 @@ grafana:
     requests: {cpu: 50m, memory: 128Mi}
     limits: {cpu: "1", memory: 256Mi}
   sidecar:
+    # The dashboard/datasource sidecars watch ConfigMaps/Secrets cluster-wide;
+    # 64Mi got them OOMKilled on the live cluster (2026-12-03).
     resources:
-      requests: {cpu: 10m, memory: 32Mi}
-      limits: {cpu: 200m, memory: 64Mi}
+      requests: {cpu: 10m, memory: 64Mi}
+      limits: {cpu: 200m, memory: 256Mi}
 
 kube-state-metrics:
   resources:
