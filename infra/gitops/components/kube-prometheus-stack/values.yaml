@@ -130,9 +130,10 @@ grafana:
       - secretName: grafana-tls
         hosts:
           - grafana.cluster-domain
+  # Grafana 13 was OOMKilled at 256Mi on the live cluster (2026-12-03).
   resources:
-    requests: {cpu: 50m, memory: 128Mi}
-    limits: {cpu: "1", memory: 256Mi}
+    requests: {cpu: 50m, memory: 256Mi}
+    limits: {cpu: "1", memory: 512Mi}
   sidecar:
     # The dashboard/datasource sidecars watch ConfigMaps/Secrets cluster-wide;
     # 64Mi got them OOMKilled on the live cluster (2026-12-03).
