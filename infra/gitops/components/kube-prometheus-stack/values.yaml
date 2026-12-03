@@ -92,6 +92,20 @@ alertmanager:
 
 grafana:
   replicas: 1
+  # Single replica, no persistence: replace the pod instead of running old and
+  # new side by side (on the live cluster a crash-looping old pod and the new one
+  # starved the node's disk and kept each other from starting).
+  deploymentStrategy:
+    type: Recreate
+  # First start runs DB migrations; give it time on a small node before the
+  # liveness probe may kill it (chart default: 60s).
+  livenessProbe:
+    httpGet:
+      path: /healthz
+      port: grafana
+    initialDelaySeconds: 300
+    timeoutSeconds: 30
+    failureThreshold: 10
   # Stateless: datasources and dashboards come from Git (values + ConfigMaps).
   persistence:
     enabled: false
