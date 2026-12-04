@@ -49,11 +49,20 @@
   ansible.builtin.set_fact:
     argocd_chart: "{{ (lookup('ansible.builtin.file', gitops_dir ~ '/components/argocd/kustomization.yaml') | from_yaml).helmCharts[0] }}"
 
+- name: Check whether ArgoCD is already installed (then it manages itself from Git)
+  kubernetes.core.k8s_info:
+    kubeconfig: "{{ kubeconfig_path }}"
+    kind: Deployment
+    namespace: argocd
+    name: argocd-server
+  register: argocd_present
+
 - name: Copy the ArgoCD values shared with kustomize
   ansible.builtin.copy:
     src: "{{ gitops_dir }}/components/argocd/values.yaml"
     dest: /etc/kubernetes/argocd-values.yaml
     mode: "0600"
+  when: argocd_present.resources | length == 0
 
 - name: Install ArgoCD (it takes over its own release once the root app syncs)
   kubernetes.core.helm:
@@ -70,6 +79,9 @@
     wait: true
     wait_timeout: 10m
     state: present
+  # Bootstrap only: once installed, ArgoCD reconciles its own release from Git;
+  # a later helm upgrade here would fight it.
+  when: argocd_present.resources | length == 0
 
 - name: Apply the root Application
   kubernetes.core.k8s:

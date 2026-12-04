@@ -1,12 +1,19 @@
 ---
+- name: Create the Calico manifest directory
+  ansible.builtin.file:
+    path: /opt/calico
+    state: directory
+    mode: "0755"
+
+# Not /tmp: it is wiped at every reboot, which re-downloaded the manifest.
 - name: Download the Calico manifest
   ansible.builtin.get_url:
     url: "https://raw.githubusercontent.com/projectcalico/calico/{{ calico_version }}/manifests/calico.yaml"
-    dest: /tmp/calico.yaml
+    dest: "/opt/calico/calico-{{ calico_version }}.yaml"
     mode: "0644"
 
 - name: Apply the Calico manifest
-  ansible.builtin.command: kubectl --kubeconfig=/etc/kubernetes/admin.conf apply -f /tmp/calico.yaml
+  ansible.builtin.command: "kubectl --kubeconfig=/etc/kubernetes/admin.conf apply -f /opt/calico/calico-{{ calico_version }}.yaml"
   register: calico_apply
   changed_when: "'created' in calico_apply.stdout or 'configured' in calico_apply.stdout"
 
