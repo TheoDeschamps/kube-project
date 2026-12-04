@@ -12,6 +12,7 @@ convertir et déployer une application initialement prévue pour docker-compose.
 
 Sujet : [`docs/kube-project.pdf`](kube-project.pdf). Consignes de
 l'intervenant : [`docs/superpowers/PROJECT-NOTES.md`](superpowers/PROJECT-NOTES.md).
+Schémas d'architecture : [`docs/ARCHITECTURE.md`](ARCHITECTURE.md).
 
 **Jalons**
 
