@@ -145,10 +145,9 @@ grafana:
     # the reload never landed ("No data sources defined" on the live cluster).
     datasources:
       initDatasources: true
-      # k8s-sidecar 2.x keeps watching after its first sync unless told to
-      # list once and exit; without this the init container never finishes.
-      env:
-        METHOD: LIST
+      # The chart sets METHOD from watchMethod (default WATCH): the init
+      # container would keep watching and never finish. LIST = sync once, exit.
+      watchMethod: LIST
 
 kube-state-metrics:
   resources:
